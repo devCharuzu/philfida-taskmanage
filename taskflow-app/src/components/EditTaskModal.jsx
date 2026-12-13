@@ -1,3 +1,4 @@
+import DialogSurface from './DialogSurface'
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../store/useStore'
@@ -30,11 +31,11 @@ export default function EditTaskModal({ task, onClose, onSync }) {
 
   return createPortal(
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 sm:p-4" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
+      <DialogSurface aria-label="Edit assignment" onDismiss={onClose} className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
 
         <div className="header-gradient flex items-center justify-between px-4 py-3 flex-shrink-0">
           <p className="text-white font-bold text-sm">Edit Assignment</p>
-          <button onClick={onClose} className="text-green-300 hover:text-white text-xl leading-none">&times;</button>
+          <button aria-label="Close edit form" onClick={onClose} className="text-green-300 hover:text-white text-xl leading-none">&times;</button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-3 overflow-y-auto"
@@ -42,23 +43,23 @@ export default function EditTaskModal({ task, onClose, onSync }) {
           {error && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded px-3 py-2">{error}</div>}
 
           <div>
-            <label className="label">Title</label>
-            <input className="input" value={title} onChange={e => setTitle(e.target.value)} required />
+            <label htmlFor="edit-Title" className="label">Title</label>
+            <input id="edit-Title" className="input" value={title} onChange={e => setTitle(e.target.value)} required />
           </div>
           <div>
-            <label className="label">Instructions</label>
-            <textarea className="input resize-none" rows={3} value={instructions} onChange={e => setInstructions(e.target.value)} required />
+            <label htmlFor="edit-Instructions" className="label">Instructions</label>
+            <textarea id="edit-Instructions" className="input resize-none" rows={3} value={instructions} onChange={e => setInstructions(e.target.value)} required />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="label">Category</label>
-              <select className="input" value={category} onChange={e => setCategory(e.target.value)}>
+              <label htmlFor="edit-Category" className="label">Category</label>
+              <select id="edit-Category" className="input" value={category} onChange={e => setCategory(e.target.value)}>
                 {['General','Report','Document','Project','Meeting','Others'].map(c => <option key={c}>{c}</option>)}
               </select>
             </div>
             <div>
-              <label className="label">Priority</label>
-              <select className="input" value={priority} onChange={e => setPriority(e.target.value)}>
+              <label htmlFor="edit-Priority" className="label">Priority</label>
+              <select id="edit-Priority" className="input" value={priority} onChange={e => setPriority(e.target.value)}>
                 <option value="Normal">Normal</option>
                 <option value="Low">Low</option>
                 <option value="Medium">Medium</option>
@@ -68,12 +69,12 @@ export default function EditTaskModal({ task, onClose, onSync }) {
             </div>
           </div>
           <div>
-            <label className="label">Deadline</label>
-            <input className="input" type="datetime-local" value={deadline} onChange={e => setDeadline(e.target.value)} />
+            <label htmlFor="edit-Deadline" className="label">Deadline</label>
+            <input id="edit-Deadline" className="input" type="datetime-local" value={deadline} onChange={e => setDeadline(e.target.value)} />
           </div>
           <div>
-            <label className="label">Replace Attachments (Optional)</label>
-            <input className="input text-xs" type="file" multiple accept={ACCEPT} onChange={e => setFiles(Array.from(e.target.files))} />
+            <label htmlFor="edit-Replace" className="label">Replace Attachments (Optional)</label>
+            <input id="edit-Replace" className="input text-xs" type="file" multiple accept={ACCEPT} onChange={e => setFiles(Array.from(e.target.files))} />
           </div>
           <button className="btn-primary w-full py-2.5" disabled={loading}>
             {loading
@@ -82,7 +83,7 @@ export default function EditTaskModal({ task, onClose, onSync }) {
             }
           </button>
         </form>
-      </div>
+      </DialogSurface>
     </div>,
     document.body
   )

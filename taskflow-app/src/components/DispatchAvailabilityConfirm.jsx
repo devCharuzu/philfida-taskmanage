@@ -1,3 +1,4 @@
+import DialogSurface from './DialogSurface'
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { formatPresenceScheduleRange, getPresenceScheduleLabel } from '../lib/availability'
@@ -54,23 +55,21 @@ export default function DispatchAvailabilityConfirm({ dispatchConfirm, pendingDi
       className="fixed inset-0 z-modal flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-sm sm:p-5"
       onClick={event => event.target === event.currentTarget && !loading && onCancel()}
     >
-      <section
-        role="dialog"
-        aria-modal="true"
+      <DialogSurface
         aria-labelledby="dispatch-availability-title"
         className="flex max-h-[min(82dvh,700px)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
       >
-        <header className="flex items-center gap-3 bg-amber-500 px-5 py-4 text-white">
+        <header className="flex items-center gap-3 bg-amber-100 px-5 py-4 text-amber-950">
           <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-white/20">
             <i className="bi bi-exclamation-triangle-fill text-lg" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <h2 id="dispatch-availability-title" className="mb-0 text-sm font-bold">Availability notice</h2>
-            <p className="mb-0 mt-1 text-xs text-amber-50">
-              {warningCount} of {recipientCount} selected {warningCount === 1 ? 'person has' : 'people have'} a current or upcoming schedule.
+            <p className="mb-0 mt-1 text-xs text-amber-950">
+              {warningCount === 1 ? 'One recipient has' : warningCount + ' recipients have'} travel or leave scheduled.
             </p>
           </div>
-          <button type="button" onClick={onCancel} disabled={loading} aria-label="Cancel dispatch" className="flex h-9 w-9 items-center justify-center rounded-lg text-amber-50 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-50">
+          <button type="button" onClick={onCancel} disabled={loading} aria-label="Cancel dispatch" className="flex h-9 w-9 items-center justify-center rounded-lg text-amber-950 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-50">
             <i className="bi bi-x-lg" aria-hidden="true" />
           </button>
         </header>
@@ -78,7 +77,7 @@ export default function DispatchAvailabilityConfirm({ dispatchConfirm, pendingDi
         <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Task</span>
-            <span className="min-w-0 truncate text-xs font-semibold text-slate-800">{pendingDispatch?.title || 'New task'}</span>
+            <span className="min-w-0 break-words text-xs font-semibold text-slate-800">{pendingDispatch?.title || 'New task'}</span>
           </div>
 
           <div className="space-y-2">
@@ -110,7 +109,7 @@ export default function DispatchAvailabilityConfirm({ dispatchConfirm, pendingDi
           </div>
 
           <p className="mb-0 text-xs leading-relaxed text-slate-600">
-            The task will be created separately for all {recipientLabel}. You can still cancel and change the selection.
+            Each recipient will get a separate task. Go back to change recipients.
           </p>
           {error && <p role="alert" className="mb-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
         </div>
@@ -123,7 +122,7 @@ export default function DispatchAvailabilityConfirm({ dispatchConfirm, pendingDi
               : <><i className="bi bi-send-fill mr-2" aria-hidden="true" />Dispatch to {recipientLabel}</>}
           </button>
         </footer>
-      </section>
+      </DialogSurface>
     </div>
   )
 

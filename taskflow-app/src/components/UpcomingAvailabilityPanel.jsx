@@ -1,3 +1,4 @@
+import DialogSurface from './DialogSurface'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../store/useStore'
@@ -72,9 +73,7 @@ export default function UpcomingAvailabilityPanel({ schedules = [] }) {
           className="fixed inset-0 z-modal flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-sm sm:p-5"
           onClick={event => event.target === event.currentTarget && setOpen(false)}
         >
-          <section
-            role="dialog"
-            aria-modal="true"
+          <DialogSurface
             aria-labelledby="upcoming-availability-title"
             className="flex max-h-[min(82dvh,720px)] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
           >
@@ -84,7 +83,7 @@ export default function UpcomingAvailabilityPanel({ schedules = [] }) {
               </span>
               <div className="min-w-0 flex-1">
                 <h2 id="upcoming-availability-title" className="mb-0 text-sm font-bold text-white">Welcome{session?.Name ? `, ${session.Name}` : ''}!</h2>
-                <p className="mb-0 mt-1 text-[11px] text-green-100/80">Travel and leave schedules · {items.length} {items.length === 1 ? 'schedule' : 'schedules'}</p>
+                <p className="mb-0 mt-1 text-[11px] text-green-100">Travel and leave schedules · {items.length} {items.length === 1 ? 'schedule' : 'schedules'}</p>
               </div>
               <button
                 type="button"
@@ -132,15 +131,15 @@ export default function UpcomingAvailabilityPanel({ schedules = [] }) {
                 )
               })}
             </div>
-            <footer className="border-t border-slate-100 px-4 py-3">
+            <footer className="schedule-footer border-t border-slate-100 px-4 py-3">
               <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600">
                 <input type="checkbox" checked={dontShow} onChange={event => changePreference(event.target.checked)} className="h-4 w-4 accent-green-800" />
-                Don't show this automatically again
+                Don’t open this automatically
               </label>
-              <p className="mt-1 text-xs text-slate-400">Saved for your account on this browser. Open Scheduled anytime to review or change this option.</p>
-              <button type="button" onClick={() => setOpen(false)} className="btn-secondary px-4 py-2 text-xs font-semibold">Done</button>
+              <p className="mt-1 text-xs text-slate-400">Saved for your account on this browser. Open Schedules anytime to review or change this option.</p>
+              <button type="button" onClick={() => setOpen(false)} className="btn-primary px-6 py-2">Done</button>
             </footer>
-          </section>
+          </DialogSurface>
         </div>,
         document.body,
       )}
@@ -152,17 +151,10 @@ export default function UpcomingAvailabilityPanel({ schedules = [] }) {
 export function UpcomingAvailabilityButton({ schedules = [] }) {
   const items = schedules.filter(schedule => isPresenceScheduleVisible(schedule))
   return (
-    <div className="border-b border-slate-200 bg-white px-4 py-2 md:px-8">
-      <button
-        type="button"
-        onClick={() => window.dispatchEvent(new Event('open-availability-schedules'))}
-        aria-label={`${items.length} upcoming availability schedules`}
-        className="inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
-      >
-        <i className="bi bi-calendar2-week-fill" aria-hidden="true" />
-        Scheduled <span className="rounded-full bg-amber-200/70 px-1.5 py-0.5 tabular-nums">{items.length}</span>
-      </button>
-
-    </div>
+    <button className="desk-schedule" onClick={() => window.dispatchEvent(new Event('open-availability-schedules'))}
+      title="Travel and leave schedules">
+      <i className="bi bi-calendar2-week" aria-hidden="true" />
+      <span>Schedules </span>{items.length > 0 && <b>{items.length > 99 ? '99+' : items.length}</b>}
+    </button>
   )
 }

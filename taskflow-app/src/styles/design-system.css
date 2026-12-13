@@ -56,7 +56,7 @@
 
     /* === TYPOGRAPHY SYSTEM === */
     /* Font Family */
-    --font-sans: 'Inter', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    --font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
     --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, Monaco, monospace;
 
     /* Font Sizes - Fluid Typography */
@@ -199,10 +199,10 @@
   h6 { font-size: var(--text-sm); }
 
   p {
-    font-size: var(--text-base);
-    line-height: var(--leading-relaxed);
-    color: var(--neutral-700);
-    margin-bottom: var(--space-4);
+    font-size: inherit;
+    line-height: 1.5;
+    color: inherit;
+    margin-bottom: 0;
   }
 
   /* === LINKS === */

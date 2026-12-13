@@ -2,7 +2,13 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
+import '@fontsource-variable/inter/index.css'
+import '@fontsource-variable/plus-jakarta-sans/index.css'
+import 'bootstrap-icons/font/bootstrap-icons.css'
 import './index.css'
+import './styles/workspace.css'
+import './styles/auth.css'
+import './styles/tasks.css'
 import { unlockAudio } from './lib/notifSound'
 
 // Mobile error boundary component

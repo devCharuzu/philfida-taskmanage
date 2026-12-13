@@ -1,3 +1,4 @@
+import { EmptyState } from './TaskList'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useStore } from '../store/useStore'
 import {
@@ -327,7 +328,7 @@ export default function AnnouncementsTab() {
 
   if (view === 'detail' && detail) {
     return (
-      <div className="flex h-full flex-col bg-slate-50/50">
+      <div className="news-view flex h-full flex-col">
         <div className="flex-shrink-0 border-b border-slate-200 bg-white px-4 py-4 md:px-6 lg:px-8">
           <h1 className="mb-0 text-lg font-bold leading-snug tracking-tight text-slate-900 sm:text-xl">Announcement</h1>
         </div>
@@ -338,7 +339,7 @@ export default function AnnouncementsTab() {
   }
 
   return (
-    <div className="flex h-full flex-col bg-slate-50/50">
+    <div className="news-view flex h-full flex-col">
       <div className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-4 md:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-2.5">
           <h1 className="mb-0 text-lg font-bold leading-snug tracking-tight text-slate-900 sm:text-xl">Announcements</h1>
@@ -350,8 +351,8 @@ export default function AnnouncementsTab() {
         </div>
         {isSender && view !== 'compose' && (
           <button onClick={() => setView('compose')}
-            className="inline-flex flex-shrink-0 items-center gap-2 rounded-lg bg-green-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-green-900">
-            <i className="bi bi-megaphone-fill text-[13px]" aria-hidden="true" /> New announcement
+            className="btn-primary px-4" aria-label="New announcement">
+            <i className="bi bi-plus-lg" aria-hidden="true" /> New <span className="hidden sm:inline">announcement</span>
           </button>
         )}
       </div>
@@ -362,16 +363,16 @@ export default function AnnouncementsTab() {
           onDone={() => { setView('sent'); refresh() }} />
       ) : (
         <>
-          <div className="flex flex-shrink-0 flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-4 py-2.5 md:px-6 lg:px-8">
+          <div className="news-filters">
             {['inbox', ...(isSender ? ['sent'] : [])].map(t => (
-              <button key={t} onClick={() => setView(t)}
+              <button key={t} aria-pressed={view === t} onClick={() => setView(t)}
                 className={`rounded-full px-3 py-1 text-[12px] font-semibold transition-colors
                   ${view === t ? 'bg-green-50 text-green-800' : 'text-slate-500 hover:bg-slate-50'}`}>
                 {t === 'inbox' ? 'Received' : 'Sent'}
               </button>
             ))}
             <span className="mx-1 h-4 w-px bg-slate-200" aria-hidden="true" />
-            <button onClick={() => setShowArchived(v => !v)}
+            <button aria-pressed={showArchived} onClick={() => setShowArchived(v => !v)}
               className={`rounded-full px-3 py-1 text-[12px] font-semibold transition-colors
                 ${showArchived ? 'bg-slate-200 text-slate-700' : 'text-slate-500 hover:bg-slate-50'}`}>
               {showArchived ? 'Viewing archived' : 'Archived'}
@@ -383,9 +384,7 @@ export default function AnnouncementsTab() {
               <p className="py-16 text-center text-sm text-slate-400">Loading…</p>
             ) : view === 'sent' ? (
               visibleSent.length === 0
-                ? <p className="py-16 text-center text-sm text-slate-400">
-                    {showArchived ? 'Nothing archived.' : 'You have not posted any announcements yet.'}
-                  </p>
+                ? <EmptyState icon="megaphone">{showArchived ? 'Nothing archived.' : 'You have not posted any announcements yet.'}</EmptyState>
                 : <div className="mx-auto grid max-w-4xl gap-3">
                     {visibleSent.map(a => (
                       <article key={a.ID} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -407,9 +406,7 @@ export default function AnnouncementsTab() {
                     ))}
                   </div>
             ) : visibleInbox.length === 0 ? (
-              <p className="py-16 text-center text-sm text-slate-400">
-                {showArchived ? 'Nothing archived.' : 'No announcements right now.'}
-              </p>
+              <EmptyState icon="megaphone">{showArchived ? 'Nothing archived.' : 'No announcements right now.'}</EmptyState>
             ) : (
               <div className="mx-auto grid max-w-4xl gap-3">
                 {visibleInbox.map(a => (

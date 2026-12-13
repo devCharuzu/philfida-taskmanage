@@ -12,37 +12,19 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
-        display: ['Inter', 'sans-serif'],
+        sans: ['Inter Variable', 'sans-serif'],
+        display: ['Inter Variable', 'sans-serif'],
       },
       colors: {
-        // Brand aliases — match design-system.css CSS variables
-        brand: {
-          50:  '#f0fdf4',
-          100: '#dcfce7',
-          200: '#bbf7d0',
-          300: '#86efac',
-          400: '#4ade80',
-          500: '#2d8a32',
-          600: '#016837',
-          700: '#016837',
-          800: '#0a2e0a',
-          900: '#062106',
-          950: '#031403',
-        },
-        // Primary: Dark forest green — PhilFIDA brand
         green: {
-          50:  '#f0faf0',
-          100: '#dcf0dc',
-          200: '#b8e2b8',
-          300: '#86cc86',
-          400: '#52b052',
-          500: '#2d8c2d',
-          600: '#1e6e1e',
-          700: '#155415',
-          800: '#0e3d0e',
-          900: '#082908',
-          950: '#041604',
+          50: '#eff8f3', 100: '#dcf2e6', 200: '#b6e5cf', 300: '#88d5ae',
+          400: '#46b888', 500: '#168057', 600: '#096849', 700: '#06563d',
+          800: '#074937', 900: '#053e32', 950: '#032e25',
+        },
+        slate: {
+          50: '#f6f8f7', 100: '#eff3f1', 200: '#dde4e1', 300: '#b4c0bc',
+          400: '#64736f', 500: '#566762', 600: '#465650', 700: '#32423c',
+          800: '#20332d', 900: '#132820', 950: '#0c201b',
         },
         // Accent: warm gold for highlights
         gold: {

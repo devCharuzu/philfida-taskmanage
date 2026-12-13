@@ -128,9 +128,16 @@ export default function NotificationBell() {
         setOpen(false)
       }
     }
+    function escape(event) {
+      if (open && event.key === 'Escape') { setOpen(false); btnRef.current?.focus() }
+    }
+    document.addEventListener('keydown', escape)
     document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
+    return () => {
+      document.removeEventListener('keydown', escape)
+      document.removeEventListener('mousedown', handler)
+    }
+  }, [open])
 
   // ── Position portal ──────────────────────────────────────────
   function openDropdown() {
@@ -187,11 +194,11 @@ export default function NotificationBell() {
         ref={btnRef}
         onClick={() => open ? setOpen(false) : openDropdown()}
         className="relative w-9 h-9 flex items-center justify-center rounded-lg bg-white/10 border border-white/15 text-green-200 hover:text-white hover:bg-white/20 transition-colors"
-        aria-label="Notifications"
+        aria-label="Notifications" aria-expanded={open}
       >
-        <i className={`bi bi-bell-fill text-base inline-block ${ringing ? 'bell-ring' : ''}`} />
+        <i className={`bi bi-bell text-base inline-block ${ringing ? 'bell-ring' : ''}`} />
         {unread.length > 0 && (
-          <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-green-900">
+          <span className="absolute top-0 right-0 min-w-5 h-5 bg-red-700 text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-green-900">
             {unread.length > 9 ? '9+' : unread.length}
           </span>
         )}
@@ -233,7 +240,7 @@ export default function NotificationBell() {
                 <input
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  placeholder="Search notifications..."
+                  aria-label="Search notifications" placeholder="Search notifications"
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs focus:ring-2 focus:ring-green-500/20 focus:border-green-500 transition-all outline-none"
                 />
               </div>
@@ -242,7 +249,7 @@ export default function NotificationBell() {
 
           {/* Filter Tabs */}
           {notifications.length > 0 && (
-            <div className="flex items-center gap-1.5 px-3 py-2 border-b border-slate-100 flex-shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-slate-100 flex-shrink-0">
               {[
                 { key: 'all',    label: 'All',    count: notifications.length },
                 { key: 'unread', label: 'Unread', count: unread.length },

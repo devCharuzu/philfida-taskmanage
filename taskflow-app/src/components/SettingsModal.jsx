@@ -1,3 +1,4 @@
+import DialogSurface from './DialogSurface'
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { isSoundEnabled, setSoundEnabled, playNotifSound } from '../lib/notifSound'
@@ -98,7 +99,7 @@ export default function SettingsModal({ onClose, session }) {
   return createPortal(
     <div className="fixed inset-0 bg-black/50 z-[9999] flex items-center justify-center p-4"
       onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden settings-modal">
+      <DialogSurface aria-label="Settings" onDismiss={onClose} className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden settings-modal">
 
         {/* Header — same structure and metrics as the Travel/Leave modals */}
         <div className="flex items-center gap-3 px-6 py-4 rounded-t-2xl bg-green-800">
@@ -253,7 +254,7 @@ export default function SettingsModal({ onClose, session }) {
           {/* slate-300 on white is roughly 1.9:1 — below any legibility floor. */}
           <p className="mb-0 mt-6 text-center text-[10px] text-slate-400">Settings are saved on this device</p>
         </div>
-      </div>
+      </DialogSurface>
 
     </div>,
     document.body

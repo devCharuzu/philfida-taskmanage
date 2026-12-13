@@ -1,3 +1,4 @@
+import DialogSurface from './DialogSurface'
 import { useState, useEffect, lazy, Suspense} from 'react'
 import { updatePresence, uploadFiles, getSignedFileUrl, buildTravelStatus, getPresenceSchedules, savePresenceSchedule, cancelPresenceSchedule } from '../lib/api'
 import { getManilaDateTimeString, getPresenceScheduleWindow, toCalendarReminder, toPresenceScheduleRecord } from '../lib/availability'
@@ -499,53 +500,53 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
   const selectedDayEventsCount = getTasksForDate(selectedDateStr).length + getRemindersForDate(selectedDateStr).length
 
   return (
-    <div className="flex flex-col h-full bg-slate-50/50">
+    <div className="calendar-view flex flex-col h-full">
       
       {/* ── HEADER ── */}
       <div className="px-4 md:px-6 lg:px-8 py-4 border-b border-slate-200 bg-white flex-shrink-0">
         <div>
           <h1 className="mb-0 text-lg sm:text-xl font-bold tracking-tight leading-snug text-slate-900">
-            Personal Calendar &amp; Reminders
+            Calendar
           </h1>
         </div>
 
         {/* Stats strip */}
-        <div className="flex gap-6 mt-4 pt-4 border-t border-slate-100 flex-wrap">
+        <div className="flex gap-x-5 gap-y-1 mt-3 flex-wrap">
           {showTaskDeadlines && (
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-              <span>Month Task Deadlines: <strong className="text-slate-800">{monthlyTasksCount}</strong></span>
+              <span>Deadlines this month <strong className="text-slate-800">{monthlyTasksCount}</strong></span>
             </div>
           )}
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-            <span>Month Reminders: <strong className="text-slate-800">{monthlyRemindersCount}</strong></span>
+            <span>Reminders this month <strong className="text-slate-800">{monthlyRemindersCount}</strong></span>
           </div>
         </div>
       </div>
 
       {/* ── MAIN CONTENT GRID ── */}
       <div className="flex-1 overflow-y-auto px-4 md:px-6 lg:px-8 pt-5 pb-6 custom-scrollbar">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 max-w-7xl mx-auto">
+        <div className="calendar-layout">
 
           {/* Left Column: Interactive Calendar (7 Cols) */}
-          <div className="md:col-span-7 xl:col-span-8 bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-5 flex flex-col h-fit">
+          <div className="month-panel">
             
             {/* Calendar Control Bar */}
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-1">
-                <h3 className="font-black text-slate-800 text-base uppercase tracking-tight">
+                <h3 className="font-semibold text-slate-800 text-base uppercase tracking-tight">
                   {MONTH_NAMES[currentMonth]} {currentYear}
                 </h3>
               </div>
               <div className="flex items-center gap-1.5">
-                <button onClick={handlePrevMonth} className="btn-ghost p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-green-800 transition-colors">
+                <button aria-label="Previous month" onClick={handlePrevMonth} className="btn-ghost p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-green-800 transition-colors">
                   <i className="bi bi-chevron-left text-sm font-bold" />
                 </button>
-                <button onClick={handleGoToToday} className="px-3 py-1.5 bg-slate-100 hover:bg-green-50 text-slate-600 hover:text-green-800 text-[10px] font-black uppercase rounded-lg border border-slate-200/60 transition-all active:scale-95">
+                <button onClick={handleGoToToday} className="px-3 py-1.5 bg-slate-100 hover:bg-green-50 text-slate-600 hover:text-green-800 text-xs font-semibold uppercase rounded-lg border border-slate-200/60 transition-all active:scale-95">
                   Today
                 </button>
-                <button onClick={handleNextMonth} className="btn-ghost p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-green-800 transition-colors">
+                <button aria-label="Next month" onClick={handleNextMonth} className="btn-ghost p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-green-800 transition-colors">
                   <i className="bi bi-chevron-right text-sm font-bold" />
                 </button>
               </div>
@@ -554,7 +555,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
             {/* Days of Week Header */}
             <div className="grid grid-cols-7 gap-1 text-center mb-2">
               {DAY_NAMES.map(name => (
-                <div key={name} className="text-[10px] font-black text-slate-400 uppercase tracking-widest py-1 select-none">
+                <div key={name} className="text-xs font-semibold text-slate-400 uppercase tracking-widest py-1 select-none">
                   {name}
                 </div>
               ))}
@@ -564,7 +565,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
             <div className="grid grid-cols-7 gap-1 flex-1">
               {gridCells.map((cell) => {
                 if (cell.isSpacer) {
-                  return <div key={cell.key} className="aspect-square bg-slate-50/20 rounded-xl" />
+                  return <div key={cell.key} className="day-spacer" />
                 }
 
                 const dayTasks = getTasksForDate(cell.dateStr)
@@ -574,91 +575,26 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                 const hasTasks = dayTasks.length > 0
                 const hasReminders = dayReminders.length > 0
 
-                // Premium visual styling based on content
-                let cellClasses = 'border-slate-100 hover:border-slate-300 hover:bg-slate-50'
-                if (isSelected) {
-                  cellClasses = 'border-green-600 ring-2 ring-green-600/10 bg-green-50/20 shadow-sm'
-                } else if (isToday) {
-                  cellClasses = 'border-green-300 bg-green-50/10 hover:border-green-500'
-                } else if (hasTasks) {
-                  const hasActive = dayTasks.some(t => String(t.Archived).toUpperCase() !== 'TRUE')
-                  if (hasActive) {
-                    cellClasses = 'border-emerald-200 bg-emerald-50/30 hover:border-emerald-400 hover:bg-emerald-50/60 shadow-sm'
-                  } else {
-                    cellClasses = 'border-slate-200 bg-slate-100/10 hover:border-slate-300 hover:bg-slate-100/30 border-dashed opacity-75 shadow-sm'
-                  }
-                } else if (hasReminders) {
-                  cellClasses = 'border-amber-100 bg-amber-50/20 hover:border-amber-300 hover:bg-amber-50/40 shadow-sm'
-                }
-
+                const summary = [hasTasks && `${dayTasks.length} deadlines`, hasReminders && `${dayReminders.length} reminders`].filter(Boolean).join(', ')
                 return (
                   <button
                     key={cell.key}
                     type="button"
+                    className="day-cell"
+                    aria-pressed={isSelected}
+                    aria-current={isToday ? 'date' : undefined}
                     onClick={() => { setSelectedDateStr(cell.dateStr); setShowAddForm(false) }}
-                    className={`aspect-square relative rounded-xl border flex flex-col p-1.5 sm:p-2.5 items-start justify-between transition-all group overflow-hidden ${cellClasses}`}
                   >
-                    
-                    {/* Top row: Day number & mini-badge */}
-                    <div className="w-full flex items-center justify-between">
-                      <span className={`text-[11px] sm:text-xs font-black select-none rounded-md px-1.5 py-0.5 leading-none transition-colors
-                        ${isToday 
-                          ? 'bg-gradient-to-r from-[#016837] to-[#027a42] text-white font-black' 
-                          : isSelected 
-                            ? 'text-green-900 font-black' 
-                            : hasTasks
-                              ? 'text-emerald-950 font-black bg-emerald-100/60'
-                              : 'text-slate-600 font-bold group-hover:text-green-800'}`}
-                      >
-                        {cell.day}
-                      </span>
-
-                      {/* Premium Content Badges for high visibility */}
-                      {hasTasks ? (
-                        (() => {
-                          const hasActive = dayTasks.some(t => String(t.Archived).toUpperCase() !== 'TRUE')
-                          return (
-                            <span className={`text-[7px] sm:text-[9px] font-black uppercase px-1 sm:px-1.5 py-0.5 rounded shadow-sm tracking-tighter select-none leading-none scale-90 sm:scale-100
-                              ${hasActive ? 'bg-emerald-600 text-white' : 'bg-slate-400 text-white opacity-80'}`}>
-                              <span className="hidden xs:inline">{dayTasks.length} {dayTasks.length === 1 ? 'Task' : 'Tasks'}</span>
-                              <span className="xs:hidden">{dayTasks.length}T</span>
-                            </span>
-                          )
-                        })()
-                      ) : hasReminders ? (
-                        <span className="text-[7px] sm:text-[9px] font-black uppercase bg-amber-500 text-white px-1 sm:px-1.5 py-0.5 rounded shadow-sm tracking-tighter select-none leading-none scale-90 sm:scale-100">
-                          <span className="hidden xs:inline">{dayReminders.length} Rem</span>
-                          <span className="xs:hidden">{dayReminders.length}R</span>
-                        </span>
-                      ) : null}
-                    </div>
-
-                    {/* Bottom: Inline details/previews inside the calendar grid on larger devices */}
-                    {hasTasks && (
-                      <div className="w-full mt-2 hidden lg:block overflow-hidden text-left pointer-events-none">
-                        <p className={`text-[8px] font-bold truncate leading-tight ${dayTasks.some(t => String(t.Archived).toUpperCase() !== 'TRUE') ? 'text-emerald-800' : 'text-slate-500 italic'}`}>
-                          {dayTasks[0].Title.replace(/^\[\s*[^\]]+\s*\]\s*/, '').trim()}
-                        </p>
-                        {dayTasks.length > 1 && (
-                          <p className="text-[7px] text-slate-400 font-semibold mt-0.5 tracking-tight">
-                            + {dayTasks.length - 1} more deadline{dayTasks.length > 2 ? 's' : ''}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {!hasTasks && hasReminders && (
-                      <div className="w-full mt-2 hidden lg:block overflow-hidden text-left pointer-events-none">
-                        <p className="text-[8px] font-bold text-amber-800 truncate leading-tight">
-                          {dayReminders[0].title}
-                        </p>
-                        {dayReminders.length > 1 && (
-                          <p className="text-[7px] text-amber-600 font-semibold mt-0.5 tracking-tight">
-                            + {dayReminders.length - 1} more item{dayReminders.length > 2 ? 's' : ''}
-                          </p>
-                        )}
-                      </div>
-                    )}
+                    <span>{cell.day}</span>
+                    <span className="day-dots">
+                      {hasTasks && <i className={dayTasks.every(t => String(t.Archived).toUpperCase() === 'TRUE') ? 'archived' : ''} />}
+                      {hasReminders && <i className="reminder" />}
+                    </span>
+                    {summary && <small>
+                      {hasTasks ? dayTasks[0].Title.replace(/^\[\s*[^\]]+\s*\]\s*/, '').trim() : dayReminders[0].title}
+                    </small>}
+                    {dayTasks.length + dayReminders.length > 1 && <small>+{dayTasks.length + dayReminders.length - 1} more</small>}
+                    <span className="sr-only">{MONTH_NAMES[currentMonth]} {currentYear} {summary}</span>
                   </button>
                 )
               })}
@@ -666,17 +602,17 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
           </div>
 
           {/* Right Column: Events & Reminders for selected day (5 Cols) */}
-          <div className="md:col-span-5 xl:col-span-4 space-y-4">
+          <div className="day-panel space-y-4">
             
             {/* Clock Panel */}
             <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-              <div className="flex items-center gap-3 bg-gradient-to-br from-[#014d2a] to-[#027a42] text-white px-4 py-3">
+              <div className="calendar-clock">
                 <div className="text-center border-r border-white/20 pr-3">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-green-300 block mb-0.5">Manila Time (PST)</span>
-                  <span className="text-lg font-black font-mono tracking-tight text-white">{liveTime || '00:00:00 AM'}</span>
+                  <span className="text-[11px] font-semibold uppercase tracking-widest text-green-300 block mb-0.5">Manila time</span>
+                  <span className="text-lg font-semibold font-mono tracking-tight text-white">{liveTime || '00:00:00 AM'}</span>
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[8px] font-black uppercase tracking-wider text-green-300 block">Current Date</span>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-green-300 block">Today</span>
                   <span className="text-[11px] font-bold text-white leading-tight truncate">{liveDate || 'Loading date...'}</span>
                 </div>
               </div>
@@ -688,12 +624,12 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
               {/* Selected Date Header */}
               <div className="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
                 <div className="min-w-0">
-                  <h4 className="font-black text-slate-800 text-[10px] uppercase tracking-widest leading-none">Schedule &amp; Details</h4>
+                  <h4 className="font-semibold text-slate-800 text-xs uppercase tracking-widest leading-none">Daily schedule</h4>
                   <p className="text-slate-500 text-xs font-bold mt-1.5 truncate">
                     {new Date(selectedDateStr).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}
                   </p>
                 </div>
-                <span className="px-2 py-0.5 bg-slate-200 text-slate-600 text-[9px] font-black rounded-lg uppercase">
+                <span className="px-2 py-0.5 bg-slate-200 text-slate-600 text-[11px] font-semibold rounded-lg uppercase">
                   {selectedDayEventsCount} {selectedDayEventsCount === 1 ? 'Event' : 'Events'}
                 </span>
               </div>
@@ -704,13 +640,13 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
               {/* ── Deadlines Section ── */}
               {showTaskDeadlines && (
               <div>
-                <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                <h5 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  Assigned Deadlines
+                  Deadlines
                 </h5>
                 
                 {getTasksForDate(selectedDateStr).length === 0 ? (
-                  <p className="text-[11px] text-slate-400 italic py-1 bg-slate-50/50 rounded-lg px-2 text-center border border-slate-100">No deadlines scheduled today.</p>
+                  <p className="text-[11px] text-slate-400 italic py-1 bg-slate-50/50 rounded-lg px-2 text-center border border-slate-100">No deadlines on this date.</p>
                 ) : (
                   <div className="space-y-2">
                     {getTasksForDate(selectedDateStr).map(t => {
@@ -727,21 +663,21 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               {isArchived && (
-                                <span className="text-[8px] font-black uppercase bg-slate-200 border border-slate-300 text-slate-500 px-1.5 py-0.5 rounded leading-none flex items-center gap-0.5 select-none">
+                                <span className="text-[11px] font-semibold uppercase bg-slate-200 border border-slate-300 text-slate-500 px-1.5 py-0.5 rounded leading-none flex items-center gap-0.5 select-none">
                                   <i className="bi bi-archive-fill" /> Archived
                                 </span>
                               )}
                             </div>
-                            <span className={`text-[8px] font-black uppercase px-1 py-0.5 rounded leading-none
+                            <span className={`text-[11px] font-semibold uppercase px-1 py-0.5 rounded leading-none
                               ${t.Priority === 'Urgent' ? 'bg-red-50 text-red-700 border border-red-100' : 'bg-slate-100 text-slate-600'}`}>
                               {t.Priority || 'Normal'}
                             </span>
                           </div>
-                          <p className={`text-xs font-bold leading-tight ${isArchived ? 'text-slate-500 italic' : 'text-slate-800'}`}>
+                          <button type="button" className={`text-left text-sm font-semibold leading-tight ${isArchived ? 'text-slate-500 italic' : 'text-slate-800'}`}>
                             {t.Title.replace(/^\[\s*[^\]]+\s*\]\s*/, '').trim() || t.Title}
-                          </p>
+                          </button>
                           <div className="flex items-center justify-between border-t border-slate-100 pt-2 mt-1">
-                            <span className="text-[9px] font-bold text-slate-400 uppercase">Status: <strong className="text-slate-600">{t.Status}</strong></span>
+                            <span className="text-[11px] font-bold text-slate-400 uppercase"><strong className="text-slate-600">{t.Status === 'Received' ? 'In progress' : t.Status === 'Completed' ? 'Done' : t.Status}</strong></span>
                             
                             <button
                               type="button"
@@ -753,7 +689,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                                   onViewTask?.(t.TaskID, t.Title)
                                 }
                               }}
-                              className="text-[9px] font-black uppercase text-green-700 hover:text-green-900 flex items-center gap-0.5 select-none"
+                              className="text-[11px] font-semibold uppercase text-green-700 hover:text-green-900 flex items-center gap-0.5 select-none"
                             >
                               {isArchived ? 'View Details' : 'Jump to task'} <i className="bi bi-arrow-right-short text-base leading-none" />
                             </button>
@@ -769,17 +705,17 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
               {/* ── Reminders Section ── */}
               <div className="pt-2 border-t border-slate-100">
                 <div className="flex items-center justify-between mb-2.5">
-                  <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <h5 className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                    Personal Reminders
+                    Reminders
                   </h5>
                   {!showAddForm && (
                     selectedDateStr >= todayStr ? (
-                      <button onClick={() => setShowAddForm(true)} className="text-[9px] font-black uppercase text-green-700 hover:text-green-900 flex items-center gap-1 select-none">
+                      <button onClick={() => setShowAddForm(true)} className="text-[11px] font-semibold uppercase text-green-700 hover:text-green-900 flex items-center gap-1 select-none">
                         <i className="bi bi-plus-circle" /> Add New
                       </button>
                     ) : (
-                      <span className="text-[9px] font-black uppercase text-slate-400 italic flex items-center gap-1 select-none cursor-not-allowed" title="Reminders cannot be scheduled for past dates.">
+                      <span className="text-[11px] font-semibold uppercase text-slate-400 italic flex items-center gap-1 select-none cursor-not-allowed" title="Reminders cannot be scheduled for past dates.">
                         <i className="bi bi-lock-fill text-slate-300" /> Past Date
                       </span>
                     )
@@ -790,7 +726,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                 {showAddForm && (
                   <form onSubmit={handleAddReminder} className="bg-slate-50/80 border border-green-200/80 rounded-xl p-3.5 space-y-3 mb-3 animate-in-up">
                     <div className="flex items-center justify-between border-b border-green-100 pb-1.5 mb-1">
-                      <span className="text-[10px] font-black text-green-800 uppercase tracking-wide">{editingReminderId ? 'Edit Reminder' : 'Create Reminder'}</span>
+                      <span className="text-xs font-semibold text-green-800 uppercase tracking-wide">{editingReminderId ? 'Edit Reminder' : 'Create Reminder'}</span>
                       <button 
                         type="button" 
                         onClick={() => {
@@ -807,39 +743,39 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                           setEditingReminderId(null)
                           setShowAddForm(false)
                         }} 
-                        className="text-slate-400 hover:text-slate-600 text-xs font-bold"
+                        aria-label="Close reminder form" className="task-icon"
                       >
-                        &times;
+                        <i className="bi bi-x-lg" />
                       </button>
                     </div>
 
                     {/* Category Selector */}
                     <div className="space-y-1.5">
-                      <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">Set Availability in Advance?</label>
-                      <div className="grid grid-cols-3 gap-2">
+                      <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Reminder type</label>
+                      <div className="grid grid-cols-3 gap-2 reminder-types">
                         <button
                           type="button"
-                          onClick={() => { setRemType('normal'); setRemColor('gold') }}
-                          className={`py-1.5 px-2 rounded-xl text-[9px] sm:text-[10px] font-black uppercase border transition-all text-center flex items-center justify-center gap-1
-                            ${remType === 'normal' ? 'bg-amber-500 text-white border-amber-600 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
+                          aria-pressed={remType === 'normal'} onClick={() => { setRemType('normal'); setRemColor('gold') }}
+                          className={`py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-semibold uppercase border transition-all text-center flex items-center justify-center gap-1
+                            ${remType === 'normal' ? 'bg-amber-100 text-amber-950 border-amber-600 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
                         >
                           Normal
                         </button>
                         <button
                           type="button"
-                          onClick={() => { setRemType('travel'); setRemColor('blue') }}
-                          className={`py-1.5 px-2 rounded-xl text-[9px] sm:text-[10px] font-black uppercase border transition-all text-center flex items-center justify-center gap-1
+                          aria-pressed={remType === 'travel'} onClick={() => { setRemType('travel'); setRemColor('blue') }}
+                          className={`py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-semibold uppercase border transition-all text-center flex items-center justify-center gap-1
                             ${remType === 'travel' ? 'bg-blue-600 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
                         >
-                          <i className="bi bi-airplane-fill" /> Schedule Travel
+                          <i className="bi bi-airplane-fill" /> Travel
                         </button>
                         <button
                           type="button"
-                          onClick={() => { setRemType('leave'); setRemColor('red') }}
-                          className={`py-1.5 px-2 rounded-xl text-[9px] sm:text-[10px] font-black uppercase border transition-all text-center flex items-center justify-center gap-1
-                            ${remType === 'leave' ? 'bg-red-500 text-white border-red-600 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
+                          aria-pressed={remType === 'leave'} onClick={() => { setRemType('leave'); setRemColor('red') }}
+                          className={`py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-semibold uppercase border transition-all text-center flex items-center justify-center gap-1
+                            ${remType === 'leave' ? 'bg-red-700 text-white border-red-700 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
                         >
-                          <i className="bi bi-calendar-x-fill" /> Schedule Leave
+                          <i className="bi bi-calendar-x-fill" /> Leave
                         </button>
                       </div>
                     </div>
@@ -848,10 +784,10 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                     {remType === 'normal' && (
                       <>
                         <div className="space-y-1">
-                          <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">Title *</label>
-                          <input
+                          <label htmlFor="calendar-title" className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Title *</label>
+                          <input id="calendar-title"
                             className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-green-500 outline-none"
-                            placeholder="e.g. Prepare Accomplishment Report"
+                            placeholder="Reminder title"
                             value={remTitle}
                             onChange={e => setRemTitle(e.target.value)}
                             required
@@ -861,8 +797,8 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
 
                         <div className="grid grid-cols-2 gap-3">
                           <div className="space-y-1">
-                            <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">Time</label>
-                            <input
+                            <label htmlFor="calendar-time" className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Time</label>
+                            <input id="calendar-time"
                               type="time"
                               className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold focus:ring-1 focus:ring-green-500 outline-none"
                               value={remTime}
@@ -871,7 +807,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">Marker Theme</label>
+                            <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Marker color</label>
                             <div className="flex items-center gap-1.5 h-8">
                               {['gold', 'blue', 'red', 'green'].map(c => {
                                 const bgClass = 
@@ -880,10 +816,10 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                                   c === 'red' ? 'bg-red-500 ring-red-300' : 'bg-emerald-500 ring-emerald-300'
                                 return (
                                   <button
-                                    key={c}
+                                    key={c} aria-label={c + " marker"} aria-pressed={remColor === c}
                                     type="button"
                                     onClick={() => setRemColor(c)}
-                                    className={`w-5 h-5 rounded-full transition-transform ${bgClass}
+                                    className={`w-6 h-6 rounded-full transition-transform ${bgClass}
                                       ${remColor === c ? 'scale-125 ring-2 ring-offset-1' : 'hover:scale-110'}`}
                                   />
                                 )
@@ -893,11 +829,11 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">Notes / Details <span className="text-slate-400 normal-case">(Optional)</span></label>
-                          <textarea
+                          <label htmlFor="calendar-notes" className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Notes / Details <span className="text-slate-400 normal-case">(Optional)</span></label>
+                          <textarea id="calendar-notes"
                             className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-green-500 outline-none resize-none"
                             rows={2}
-                            placeholder="Additional details or instructions..."
+                            placeholder="Add details"
                             value={remNotes}
                             onChange={e => setRemNotes(e.target.value)}
                           />
@@ -909,13 +845,13 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                       <div className="space-y-3 bg-blue-50/40 p-3 rounded-xl border border-blue-100 animate-in-up">
                         <div className="flex items-start gap-2 bg-amber-50 border border-amber-200/70 rounded-lg px-3 py-2">
                           <i className="bi bi-info-circle-fill text-amber-500 text-xs mt-0.5 flex-shrink-0" />
-                          <p className="text-[10px] text-amber-800 font-medium leading-snug">
+                          <p className="text-xs text-amber-800 font-medium leading-snug">
                             Please schedule at least <span className="font-bold">1 day before</span> your actual travel date, so other personnel are notified and can prepare in your absence.
                           </p>
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[9px] font-black text-blue-800 uppercase tracking-wider block">Event / Activity Name *</label>
-                          <input
+                          <label htmlFor="calendar-activity" className="text-[11px] font-semibold text-blue-800 uppercase tracking-wider block">Event / Activity Name *</label>
+                          <input id="calendar-activity"
                             className="w-full bg-white border border-blue-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none"
                             placeholder="e.g. Regional Fiber Industry Summit"
                             value={travelActivity}
@@ -926,7 +862,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                         </div>
                         <Suspense fallback={
                           <div className="space-y-1">
-                            <label className="text-[9px] font-black text-blue-800 uppercase tracking-wider block">Location / Venue *</label>
+                            <label className="text-[11px] font-semibold text-blue-800 uppercase tracking-wider block">Location / Venue *</label>
                             <div className="h-[60px] rounded-lg border border-blue-200 bg-white animate-pulse" />
                           </div>
                         }>
@@ -941,8 +877,8 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                         </Suspense>
                         <div className="grid grid-cols-2 gap-3">
                           <div className="space-y-1">
-                            <label className="text-[9px] font-black text-blue-800 uppercase tracking-wider block">Start Time</label>
-                            <input
+                            <label htmlFor="calendar-travel-start" className="text-[11px] font-semibold text-blue-800 uppercase tracking-wider block">Start Time</label>
+                            <input id="calendar-travel-start"
                               type="time"
                               className="w-full bg-white border border-blue-200 rounded-lg px-2.5 py-1.5 text-xs font-bold focus:ring-1 focus:ring-blue-500 outline-none"
                               value={remTime}
@@ -951,8 +887,8 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="text-[9px] font-black text-blue-800 uppercase tracking-wider block">Return Date *</label>
-                            <input
+                            <label htmlFor="calendar-travel-return" className="text-[11px] font-semibold text-blue-800 uppercase tracking-wider block">Return Date *</label>
+                            <input id="calendar-travel-return"
                               type="date"
                               min={selectedDateStr}
                               className="w-full bg-white border border-blue-200 rounded-lg px-2.5 py-1.5 text-xs font-bold focus:ring-1 focus:ring-blue-500 outline-none"
@@ -963,8 +899,8 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[9px] font-black text-blue-800 uppercase tracking-wider block">Return Time</label>
-                          <input
+                          <label htmlFor="calendar-travel-end" className="text-[11px] font-semibold text-blue-800 uppercase tracking-wider block">Return Time</label>
+                          <input id="calendar-travel-end"
                             type="time"
                             className="w-full bg-white border border-blue-200 rounded-lg px-2.5 py-1.5 text-xs font-bold focus:ring-1 focus:ring-blue-500 outline-none"
                             value={returnTime}
@@ -979,13 +915,13 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                       <div className="space-y-3 bg-red-50/40 p-3 rounded-xl border border-red-100 animate-in-up">
                         <div className="flex items-start gap-2 bg-amber-50 border border-amber-200/70 rounded-lg px-3 py-2">
                           <i className="bi bi-info-circle-fill text-amber-500 text-xs mt-0.5 flex-shrink-0" />
-                          <p className="text-[10px] text-amber-800 font-medium leading-snug">
+                          <p className="text-xs text-amber-800 font-medium leading-snug">
                             Please schedule at least <span className="font-bold">1 day before</span> your leave date, so other personnel are notified and can prepare in your absence.
                           </p>
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[9px] font-black text-red-800 uppercase tracking-wider block">Type of Leave *</label>
-                          <select
+                          <label htmlFor="calendar-leave-type" className="text-[11px] font-semibold text-red-800 uppercase tracking-wider block">Type of Leave *</label>
+                          <select id="calendar-leave-type"
                             className="w-full bg-white border border-red-200 rounded-lg px-2.5 py-1.5 text-xs font-bold focus:ring-1 focus:ring-red-500 outline-none"
                             value={leaveType}
                             onChange={e => setLeaveType(e.target.value)}
@@ -1003,8 +939,8 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                           </select>
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[9px] font-black text-red-800 uppercase tracking-wider block">Reason / Details *</label>
-                          <textarea
+                          <label htmlFor="calendar-leave-reason" className="text-[11px] font-semibold text-red-800 uppercase tracking-wider block">Reason / Details *</label>
+                          <textarea id="calendar-leave-reason"
                             className="w-full bg-white border border-red-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-red-500 outline-none resize-none"
                             rows={2}
                             placeholder="Brief reason for leave..."
@@ -1015,8 +951,8 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                           <div className="space-y-1">
-                            <label className="text-[9px] font-black text-red-800 uppercase tracking-wider block">Start Time</label>
-                            <input
+                            <label htmlFor="calendar-leave-start" className="text-[11px] font-semibold text-red-800 uppercase tracking-wider block">Start Time</label>
+                            <input id="calendar-leave-start"
                               type="time"
                               className="w-full bg-white border border-red-200 rounded-lg px-2.5 py-1.5 text-xs font-bold focus:ring-1 focus:ring-red-500 outline-none"
                               value={remTime}
@@ -1025,8 +961,8 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="text-[9px] font-black text-red-800 uppercase tracking-wider block">Return Date *</label>
-                            <input
+                            <label htmlFor="calendar-leave-return" className="text-[11px] font-semibold text-red-800 uppercase tracking-wider block">Return Date *</label>
+                            <input id="calendar-leave-return"
                               type="date"
                               min={selectedDateStr}
                               className="w-full bg-white border border-red-200 rounded-lg px-2.5 py-1.5 text-xs font-bold focus:ring-1 focus:ring-red-500 outline-none"
@@ -1037,8 +973,8 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[9px] font-black text-red-800 uppercase tracking-wider block">Return Time</label>
-                          <input
+                          <label htmlFor="calendar-leave-end" className="text-[11px] font-semibold text-red-800 uppercase tracking-wider block">Return Time</label>
+                          <input id="calendar-leave-end"
                             type="time"
                             className="w-full bg-white border border-red-200 rounded-lg px-2.5 py-1.5 text-xs font-bold focus:ring-1 focus:ring-red-500 outline-none"
                             value={returnTime}
@@ -1051,13 +987,13 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
 
                     {/* ── File Attachments ── */}
                     <div className="space-y-2 pt-2 border-t border-slate-100">
-                      <label className="text-[9px] font-black text-slate-500 uppercase tracking-wider block">
+                      <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
                         Files &amp; Documentation <span className="text-slate-400 normal-case">(Optional)</span>
                       </label>
                       
                       {/* Upload Trigger Button */}
                       <div className="flex items-center gap-2">
-                        <label className="cursor-pointer bg-white hover:bg-slate-50 border border-slate-200 hover:border-green-300 text-slate-700 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase flex items-center gap-1.5 transition-all select-none shadow-sm">
+                        <label className="cursor-pointer bg-white hover:bg-slate-50 border border-slate-200 hover:border-green-300 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold uppercase flex items-center gap-1.5 transition-all select-none shadow-sm">
                           <i className="bi bi-paperclip text-green-700 text-sm leading-none" />
                           {uploadingFiles ? 'Uploading...' : 'Attach Files'}
                           <input 
@@ -1069,7 +1005,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                           />
                         </label>
                         {uploadingFiles && (
-                          <span className="text-[9px] font-bold text-slate-400 animate-pulse flex items-center gap-1">
+                          <span className="text-[11px] font-bold text-slate-400 animate-pulse flex items-center gap-1">
                             <span className="w-2.5 h-2.5 rounded-full bg-green-500 animate-ping" /> Uploading to cloud...
                           </span>
                         )}
@@ -1081,7 +1017,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                           {remAttachments.split('|').map((path, idx) => {
                             const fileName = path.split('/').pop().replace(/^\d+_([^_]+)/, '$1')
                             return (
-                              <div key={idx} className="flex items-center justify-between bg-white border border-slate-100 rounded-md p-1 px-2 text-[9px] font-bold text-slate-600">
+                              <div key={idx} className="flex items-center justify-between bg-white border border-slate-100 rounded-md p-1 px-2 text-[11px] font-bold text-slate-600">
                                 <span className="truncate max-w-[180px]">{fileName}</span>
                                 <button 
                                   type="button" 
@@ -1114,14 +1050,14 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                           setEditingReminderId(null)
                           setShowAddForm(false)
                         }}
-                        className="px-2.5 py-1 text-[10px] font-black uppercase text-slate-400 hover:text-slate-600 transition-colors"
+                        className="px-2.5 py-1 text-xs font-semibold uppercase text-slate-400 hover:text-slate-600 transition-colors"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={uploadingFiles}
-                        className={`px-3 py-1 bg-green-700 hover:bg-green-800 text-white text-[10px] font-black uppercase rounded-lg shadow-sm transition-all hover:-translate-y-0.5 active:translate-y-0 ${uploadingFiles ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        className={`px-3 py-1 bg-green-700 hover:bg-green-800 text-white text-xs font-semibold uppercase rounded-lg shadow-sm transition-all hover:-translate-y-0.5 active:translate-y-0 ${uploadingFiles ? 'opacity-50 cursor-not-allowed' : ''}`}
                       >
                         Save
                       </button>
@@ -1130,7 +1066,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                 )}
 
                 {getRemindersForDate(selectedDateStr).length === 0 ? (
-                  <p className="text-[11px] text-slate-400 italic py-1 bg-slate-50/50 rounded-lg px-2 text-center border border-slate-100">No personal reminders set for today.</p>
+                  <p className="text-[11px] text-slate-400 italic py-1 bg-slate-50/50 rounded-lg px-2 text-center border border-slate-100">No reminders on this date.</p>
                 ) : (
                   <div className="space-y-2">
                     {getRemindersForDate(selectedDateStr).map(r => {
@@ -1152,23 +1088,23 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-2 flex-wrap">
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="text-[10px] font-black text-slate-500 font-mono tracking-tight">
+                                <span className="text-xs font-semibold text-slate-500 font-mono tracking-tight">
                                   {r.type === 'travel' || r.type === 'leave' 
                                     ? `${r.time}${r.timeEnd ? ' - ' + r.timeEnd : ''}`
                                     : r.time}
                                 </span>
                                 {r.type === 'travel' && (
-                                  <span className="text-[8px] font-black uppercase bg-blue-100 border border-blue-200 text-blue-800 px-1.5 py-0.5 rounded flex items-center gap-0.5 select-none leading-none">
+                                  <span className="text-[11px] font-semibold uppercase bg-blue-100 border border-blue-200 text-blue-800 px-1.5 py-0.5 rounded flex items-center gap-0.5 select-none leading-none">
                                     <i className="bi bi-airplane-fill" /> Travel
                                   </span>
                                 )}
                                 {r.type === 'leave' && (
-                                  <span className="text-[8px] font-black uppercase bg-red-100 border border-red-200 text-red-800 px-1.5 py-0.5 rounded flex items-center gap-0.5 select-none leading-none">
+                                  <span className="text-[11px] font-semibold uppercase bg-red-100 border border-red-200 text-red-800 px-1.5 py-0.5 rounded flex items-center gap-0.5 select-none leading-none">
                                     <i className="bi bi-calendar-x-fill" /> Leave
                                   </span>
                                 )}
                                 {r.applied && (
-                                  <span className="text-[8px] font-black uppercase bg-emerald-100 border border-emerald-200 text-emerald-800 px-1.5 py-0.5 rounded flex items-center gap-0.5 select-none leading-none">
+                                  <span className="text-[11px] font-semibold uppercase bg-emerald-100 border border-emerald-200 text-emerald-800 px-1.5 py-0.5 rounded flex items-center gap-0.5 select-none leading-none">
                                     <i className="bi bi-patch-check-fill animate-pulse" /> Active Presence
                                   </span>
                                 )}
@@ -1192,9 +1128,9 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                                 </button>
                               </div>
                             </div>
-                            <p className="text-xs font-black text-slate-800 leading-tight mt-1.5">{r.title}</p>
+                            <p className="text-xs font-semibold text-slate-800 leading-tight mt-1.5">{r.title}</p>
                             {r.notes && (
-                              <p className="text-[10px] text-slate-500 leading-normal font-medium mt-1 pr-4">{r.notes}</p>
+                              <p className="text-xs text-slate-500 leading-normal font-medium mt-1 pr-4">{r.notes}</p>
                             )}
                             
                             {/* Render Attached Files */}
@@ -1223,7 +1159,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
       {/* ── Task Details Modal ── */}
       {selectedDetailTask && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white border border-slate-100 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden animate-in-up">
+          <DialogSurface aria-label="Task details" onDismiss={() => setSelectedDetailTask(null)} className="bg-white border border-slate-100 rounded-2xl shadow-2xl max-h-[90dvh] overflow-y-auto max-w-lg w-full animate-in-up">
             
             {/* Modal Header — same pattern as the other standardised modals */}
             <div className="flex items-center gap-3 px-6 py-4 rounded-t-2xl bg-green-800">
@@ -1279,7 +1215,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
 
               {/* Instructions */}
               <div className="space-y-1">
-                <h4 className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Instructions</h4>
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Instructions</h4>
                 <div className="whitespace-pre-wrap rounded-xl border border-slate-200 p-3.5 text-[13px] leading-relaxed text-slate-700">
                   {selectedDetailTask.Instructions || <span className="italic text-slate-400">No instructions provided.</span>}
                 </div>
@@ -1288,13 +1224,13 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
               {/* Details Grid */}
               <dl className="grid grid-cols-2 gap-4">
                 <div className="min-w-0">
-                  <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Deadline</dt>
+                  <dt className="text-xs font-semibold uppercase tracking-wider text-slate-400">Deadline</dt>
                   <dd className="m-0 mt-1 text-[13px] font-semibold text-slate-700">
                     {selectedDetailTask.Deadline ? new Date(selectedDetailTask.Deadline).toLocaleDateString('en-PH', { dateStyle: 'long' }) : 'No deadline'}
                   </dd>
                 </div>
                 <div className="min-w-0">
-                  <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Assigned</dt>
+                  <dt className="text-xs font-semibold uppercase tracking-wider text-slate-400">Assigned</dt>
                   <dd className="m-0 mt-1 text-[13px] font-semibold text-slate-700">
                     {selectedDetailTask.CreatedAt ? new Date(selectedDetailTask.CreatedAt).toLocaleDateString('en-PH', { dateStyle: 'medium' }) : 'Unknown'}
                   </dd>
@@ -1304,7 +1240,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
               {/* File Attachments */}
               {selectedDetailTask.FileUrl && (
                 <div className="space-y-2 pt-2 border-t border-slate-100">
-                  <h4 className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Attachments</h4>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Attachments</h4>
                   <div className="flex flex-wrap gap-2">
                     {selectedDetailTask.FileUrl.split('|').map((path, idx) => (
                       <SignedAttachmentLink key={idx} path={path} />
@@ -1326,14 +1262,14 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
               </button>
             </div>
 
-          </div>
+          </DialogSurface>
         </div>
       )}
 
       {/* ── Deletion Confirmation Modal ── */}
       {reminderToDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white border border-slate-100 rounded-2xl shadow-2xl max-w-sm w-full p-6 animate-in-up">
+          <DialogSurface aria-label="Remove schedule" onDismiss={() => setReminderToDelete(null)} className="bg-white border border-slate-100 rounded-2xl shadow-2xl max-h-[90dvh] overflow-y-auto max-w-sm w-full p-6 animate-in-up">
             <div className="text-center space-y-3">
               <div className="w-12 h-12 bg-red-50 border border-red-200 text-red-600 rounded-full flex items-center justify-center mx-auto text-xl">
                 <i className="bi bi-exclamation-triangle-fill" />
@@ -1376,7 +1312,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                 Remove
               </button>
             </div>
-          </div>
+          </DialogSurface>
         </div>
       )}
 
@@ -1406,7 +1342,7 @@ function SignedAttachmentLink({ path }) {
     return () => { active = false }
   }, [path])
 
-  if (loading) return <span className="text-[9px] text-slate-400">Loading file...</span>
+  if (loading) return <span className="text-[11px] text-slate-400">Loading file...</span>
   if (!url) return null
 
   const fileName = path.split('/').pop().replace(/^\d+_([^_]+)/, '$1')
@@ -1415,7 +1351,7 @@ function SignedAttachmentLink({ path }) {
       href={url} 
       target="_blank" 
       rel="noopener noreferrer" 
-      className="inline-flex items-center gap-1.5 bg-slate-50 hover:bg-green-50 border border-slate-200 hover:border-green-300 text-slate-700 hover:text-green-900 px-2 py-1 rounded-lg text-[9px] font-black uppercase tracking-tight shadow-sm transition-all"
+      className="inline-flex items-center gap-1.5 bg-slate-50 hover:bg-green-50 border border-slate-200 hover:border-green-300 text-slate-700 hover:text-green-900 px-2 py-1 rounded-lg text-[11px] font-semibold uppercase tracking-tight shadow-sm transition-all"
     >
       <i className="bi bi-file-earmark-arrow-down-fill text-green-700" />
       {fileName.length > 20 ? `${fileName.substring(0, 17)}...` : fileName}

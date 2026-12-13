@@ -203,14 +203,14 @@ export default function LocationPicker({ value, onChange, accent = 'blue', initi
 
   return (
     <div className="space-y-1">
-      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+      <label htmlFor="schedule-location" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
         Location / Venue
       </label>
 
       <div className="relative">
-        <input
+        <input id="schedule-location"
           className={`w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 pr-9 text-sm transition-all font-medium focus:ring-2 ${ring}`}
-          placeholder="Search a place, or type the address"
+          placeholder="Search or enter address"
           value={query}
           onChange={e => setQuery(e.target.value)}
           onFocus={() => results.length > 0 && setOpen(true)}

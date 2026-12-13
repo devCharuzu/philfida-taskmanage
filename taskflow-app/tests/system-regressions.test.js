@@ -704,7 +704,7 @@ test('dispatch form renders accessible multi-select recipients and advance avail
       ],
       availabilitySchedules: [{
         ID: 'future-trip', UserID: 'EMP-2', EmployeeName: 'Bailey Two', Region: 'Region XI',
-        Type: 'travel', StartDate: '2026-11-02', StartTime: '08:00:00', EndDate: '2026-11-04', EndTime: '17:00:00',
+        Type: 'travel', StartDate: '2099-11-02', StartTime: '08:00:00', EndDate: '2099-11-04', EndTime: '17:00:00',
         TravelActivity: 'Field visit', TravelLocation: 'Manila',
       }],
       onSync: async () => {},
@@ -721,8 +721,8 @@ test('dispatch form renders accessible multi-select recipients and advance avail
     assert.match(markup, /Dispatch to 0 people/)
     const { default: DispatchAvailabilityConfirm } = await server.ssrLoadModule('/src/components/DispatchAvailabilityConfirm.jsx')
     const schedule = {
-      ID: 'future-trip', Type: 'travel', StartDate: '2026-11-02', StartTime: '08:00:00',
-      EndDate: '2026-11-04', EndTime: '17:00:00', TravelActivity: 'Field visit', TravelLocation: 'Manila',
+      ID: 'future-trip', Type: 'travel', StartDate: '2099-11-02', StartTime: '08:00:00',
+      EndDate: '2099-11-04', EndTime: '17:00:00', TravelActivity: 'Field visit', TravelLocation: 'Manila',
     }
     const confirmationMarkup = renderToStaticMarkup(createElement(DispatchAvailabilityConfirm, {
       dispatchConfirm: {
@@ -743,6 +743,59 @@ test('dispatch form renders accessible multi-select recipients and advance avail
     assert.match(confirmationMarkup, /Scheduled Official Travel/)
     assert.match(confirmationMarkup, /Nov 2 – Nov 4/)
     assert.match(confirmationMarkup, /Dispatch to 2 people/)
+  } finally {
+    await server.close()
+  }
+})
+
+test('task list and board preserve assignments and role-specific controls', async () => {
+  installMemoryStorage()
+  const server = await createServer({
+    configFile: false,
+    cacheDir: nextRegressionCacheDir(),
+    optimizeDeps: { noDiscovery: true, include: [] },
+    plugins: [{
+      name: 'task-view-dependencies',
+      enforce: 'pre',
+      resolveId(source, importer) {
+        if (!importer?.endsWith('/src/components/TaskList.jsx')) return
+        if (source === '../lib/api') return '\0task-view-api'
+        if (source === './PresenceToggle') return '\0task-view-presence'
+        if (source === './UserStatusPopover') return '\0task-view-popover'
+      },
+      load(id) {
+        if (id === '\0task-view-api') return 'export const getUnreadCommentCount = () => 0'
+        if (id === '\0task-view-presence') return "export const normalizeStatus = () => 'Available'"
+        if (id === '\0task-view-popover') return 'export default ({ name }) => name'
+      },
+    }],
+    server: { middlewareMode: true },
+    appType: 'custom',
+    logLevel: 'silent',
+  })
+  try {
+    const { default: TaskBrowser } = await server.ssrLoadModule('/src/components/TaskBrowser.jsx')
+    const tasks = ['Assigned', 'Received', 'Completed'].map((Status, i) => ({
+      TaskID: String(i), Status, Title: 'Report ' + i, EmployeeID: 'P1', EmployeeName: 'Sample Person',
+    }))
+    const view = options => renderToStaticMarkup(createElement(TaskBrowser, {
+      tasks, search: '', setSearch() {}, session: { ID: 'P1' },
+      data: { users: [], history: [], comments: [] }, ...options,
+    }))
+    const personal = view({ onStatus() {}, onChat() {} })
+    assert.equal(personal.match(/class="work-item"/g)?.length, 3)
+    assert.equal(personal.match(/class="task-step"/g)?.length, 2)
+    assert.match(personal, />Accept</)
+    assert.match(personal, />Complete</)
+    assert.doesNotMatch(personal, /Delete permanently/)
+    localStorage.setItem('pf_task_view_monitor', 'board')
+    const monitor = view({ unitMonitor: true })
+    assert.equal(monitor.match(/class="task-lane"/g)?.length, 3)
+    assert.equal(monitor.match(/class="work-item"/g)?.length, 3)
+    assert.doesNotMatch(monitor, /Open chat for|class="task-step"/)
+    assert.equal(view({ search: 'report 1' }).match(/class="work-item"/g)?.length, 1)
+    assert.match(view({ search: 'no such task' }), /No tasks match your filters/)
+    assert.match(view({ onStatus() {} }), /class="state-filters"/)
   } finally {
     await server.close()
   }

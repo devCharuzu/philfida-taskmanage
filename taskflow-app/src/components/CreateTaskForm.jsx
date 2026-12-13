@@ -24,8 +24,8 @@ function getStatusKey(status) {
 }
 
 const PRIORITY_FLAGS = [
-  { key: 'Urgent',       label: 'Urgent',       icon: 'bi-lightning-charge-fill', color: 'text-red-600    bg-red-50    border-red-200'    },
-  { key: 'Priority',     label: 'Priority',     icon: 'bi-flag-fill',             color: 'text-orange-600 bg-orange-50 border-orange-200' },
+  { key: 'Urgent',       label: 'Urgent',       icon: 'bi-lightning-charge-fill', color: 'text-red-800    bg-red-50    border-red-200'    },
+  { key: 'Priority',     label: 'Priority',     icon: 'bi-flag-fill',             color: 'text-orange-800 bg-orange-50 border-orange-200' },
   { key: 'Confidential', label: 'Confidential', icon: 'bi-shield-lock-fill',      color: 'text-purple-700 bg-purple-50 border-purple-200' },
 ]
 
@@ -48,23 +48,12 @@ const PURPOSES = [
 const ACTION_OPTIONS = [
   { key: 'Noted',      icon: 'bi-check-circle-fill',  color: 'text-green-700  bg-green-50  border-green-200'  },
   { key: 'Approved',   icon: 'bi-hand-thumbs-up-fill', color: 'text-blue-700   bg-blue-50   border-blue-200'   },
-  { key: 'Disapproved',icon: 'bi-hand-thumbs-down-fill',color:'text-red-600    bg-red-50    border-red-200'    },
+  { key: 'Disapproved',icon: 'bi-hand-thumbs-down-fill',color:'text-red-800    bg-red-50    border-red-200'    },
 ]
 
 function StatusDot({ status }) {
   const cfg = STATUS_CONFIG[getStatusKey(status)]
   return <span className={`inline-block w-2 h-2 rounded-full flex-shrink-0 ${cfg.dot}`} />
-}
-
-function SectionLabel({ num, title }) {
-  return (
-    <div className="flex items-center gap-2 mb-2">
-      <span className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white flex-shrink-0"
-        style={{ background: '#155414' }}>{num}</span>
-      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{title}</span>
-      <div className="flex-1 h-px bg-slate-100" />
-    </div>
-  )
 }
 
 export default function CreateTaskForm({ users, availabilitySchedules = [], onSync, setDispatchConfirm, setPendingDispatch, setPersonnelModalOpen, setSelectedPersonnel, onCloseDrawer }) {
@@ -219,22 +208,26 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
   }
 
   return (
-    <div className="space-y-5">
-
-      {/* ── 1. AVAILABILITY PREVIEW + ASSIGN ── */}
+    <form onSubmit={handleSubmit} className="dispatch-form space-y-5">
       <div>
-        <SectionLabel num="1" title="Assign To" />
-        <div className="mb-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 card-enhanced">
+        <label className="label" htmlFor="task-title">Task title</label>
+        <input id="task-title" className="input" placeholder="What needs to be done?" value={title}
+          onChange={e => setTitle(e.target.value)} required />
+      </div>
+
+      <details open className="dispatch-people">
+        <summary>Recipients <span>{selectedEmployees.length} selected</span></summary>
+        <div className="mb-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 ">
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white p-3">
             <label className="relative min-w-[180px] flex-1">
               <span className="sr-only">Search unit personnel</span>
-              <i className="bi bi-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" aria-hidden="true" />
+              <i className="bi bi-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-500" aria-hidden="true" />
               <input
                 type="search"
                 value={personnelSearch}
                 onChange={event => setPersonnelSearch(event.target.value)}
                 placeholder="Search name or unit"
-                className="input w-full py-2 pl-8 pr-3 text-xs input-enhanced focus-ring"
+                className="input w-full py-2 pl-8 pr-3 text-xs "
               />
             </label>
             <button
@@ -256,16 +249,16 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
           </div>
 
           <div className="border-b border-slate-200 px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="mb-0 text-xs font-bold text-slate-700">
-                {selectedEmployees.length} selected <span className="font-medium text-slate-400">of {employees.length}</span>
+                {selectedEmployees.length} selected <span className="font-medium text-slate-500">of {employees.length}</span>
               </p>
-              <span className="text-[10px] font-medium text-slate-400">Each person gets a separate task</span>
+              <span className="text-xs font-medium text-slate-500">One task per person</span>
             </div>
             {selectedEmployees.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {selectedEmployees.map(employee => (
-                  <span key={employee.ID} className="inline-flex max-w-full items-center gap-1 rounded-full border border-green-200 bg-green-50 py-1 pl-2.5 pr-1 text-[10px] font-semibold text-green-900">
+                  <span key={employee.ID} className="inline-flex max-w-full items-center gap-1 rounded-full border border-green-200 bg-green-50 py-1 pl-2.5 pr-1 text-xs font-semibold text-green-900">
                     <span className="max-w-[180px] truncate">{employee.Name}</span>
                     <button type="button" onClick={() => toggleEmployee(employee.ID)} aria-label={`Remove ${employee.Name}`} className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-green-700 hover:bg-green-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600">
                       <i className="bi bi-x" aria-hidden="true" />
@@ -276,9 +269,9 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
             )}
           </div>
 
-          <div className="max-h-64 space-y-3 overflow-y-auto p-3">
+          <div className="max-h-48 space-y-3 overflow-y-auto p-3">
           {employees.length === 0 ? (
-            <p className="text-xs text-slate-400 text-center py-2">No personnel found.</p>
+            <p className="text-xs text-slate-500 text-center py-2">No personnel found.</p>
           ) : Object.entries(grouped).map(([status, group]) => {
             const query = personnelSearch.trim().toLowerCase()
             const matching = group.filter(employee => !query ||
@@ -290,7 +283,7 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
               <div key={status}>
                 <div className="flex items-center gap-1.5 mb-1.5">
                   <StatusDot status={status} />
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{status} ({matching.length})</span>
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{status} ({matching.length})</span>
                 </div>
                 <div className="space-y-1.5">
                   {matching.map(employee => {
@@ -309,11 +302,11 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
                           <StatusDot status={employee.Status || 'Available'} />
-                          <span className="truncate">{employee.Name}</span>
+                          <span className="break-words min-w-0">{employee.Name}</span>
                         </span>
-                        <span className="mt-0.5 block truncate pl-3.5 text-[10px] text-slate-500">{employee.Unit || employee.Office || 'Unit not set'}</span>
+                        <span className="mt-0.5 block break-words pl-3.5 text-xs text-slate-500">{employee.Unit || employee.Office || 'Unit not set'}</span>
                         {schedules.length > 0 && (
-                          <span className="mt-1 block pl-3.5 text-[10px] font-semibold text-amber-800">
+                          <span className="mt-1 block pl-3.5 text-xs font-semibold text-amber-800">
                             Upcoming {getPresenceScheduleLabel(schedules[0])} · {formatPresenceScheduleRange(schedules[0])}
                             {schedules.length > 1 ? ` +${schedules.length - 1}` : ''}
                           </span>
@@ -330,32 +323,28 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
           {employees.length > 0 && Object.values(grouped).every(group => {
             const query = personnelSearch.trim().toLowerCase()
             return group.every(employee => !`${employee.Name || ''} ${employee.Unit || ''} ${employee.Office || ''}`.toLowerCase().includes(query))
-          }) && <p className="py-3 text-center text-xs text-slate-400">No personnel match “{personnelSearch}”.</p>}
+          }) && <p className="py-3 text-center text-xs text-slate-500">No personnel match “{personnelSearch}”.</p>}
           </div>
         </div>
-      </div>
+      </details>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-
-        {/* ── 2. TASK NO. + DATE ── */}
         <div>
-          <SectionLabel num="2" title="Reference &amp; Date" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3">
             <div>
-              <label className="label whitespace-nowrap">Task / Doc. No. <span className="text-slate-400 normal-case font-normal">(optional)</span></label>
+              <label htmlFor="doc-number" className="label">Reference number <span className="text-slate-500 normal-case font-normal">(optional)</span></label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold dispatch-input-hash">#</span>
-                <input className="input pl-8 pr-3 dispatch-input input-enhanced focus-ring" placeholder="e.g. 001 or PHILFIDA-2025-001"
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs font-bold dispatch-input-hash">#</span>
+                <input id="doc-number" className="input pl-8 pr-3 dispatch-input " placeholder="Document number"
                   value={taskNo} onChange={e => setTaskNo(e.target.value)} />
               </div>
             </div>
             <div>
-              <label className="label whitespace-nowrap">Deadline <span className="text-slate-400 normal-case font-normal">(optional)</span></label>
+              <label htmlFor="task-date" className="label">Deadline <span className="text-slate-500 normal-case font-normal">(optional)</span></label>
               {/* Modern date input -- using native browser picker */}
               <div className="relative">
                 <input
-                  className="input pl-3 input-enhanced focus-ring"
-                  type="datetime-local"
+                  className="input pl-3 "
+                  id="task-date" type="datetime-local"
                   value={deadline}
                   onChange={e => setDeadline(e.target.value)}
                   style={{ colorScheme: 'light' }}
@@ -363,10 +352,10 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
               </div>
               {deadline && (
                 <div className="mt-1.5 flex items-center gap-1.5 text-xs text-green-700 font-semibold">
-                  <i className="bi bi-clock" />
+                  <i className="bi bi-clock" aria-hidden="true" />
                   {new Date(deadline).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}
-                  <button type="button" onClick={() => setDeadline('')} className="ml-auto text-slate-400 hover:text-red-500">
-                    <i className="bi bi-x" />
+                  <button type="button" aria-label="Clear deadline" onClick={() => setDeadline('')} className="ml-auto text-slate-500 hover:text-red-500">
+                    <i className="bi bi-x" aria-hidden="true" />
                   </button>
                 </div>
               )}
@@ -374,56 +363,43 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
           </div>
         </div>
 
-        {/* ── 3. TASK TITLE ── */}
+        <details className="dispatch-extra">
+          <summary>Priority and instructions <span>{[...priorities, ...purposes, action].filter(Boolean).length || ''}</span></summary>
         <div>
-          <SectionLabel num="3" title="Subject / Title" />
-          <input className="input input-enhanced focus-ring" placeholder="Enter task subject or title" value={title}
-            onChange={e => setTitle(e.target.value)} required />
-        </div>
-
-        {/* ── 4. PRIORITY FLAGS ── */}
-        <div>
-          <SectionLabel num="4" title="Priority Flag" />
+          <div className="label">Flags</div>
           <div className="flex flex-wrap gap-2">
             {PRIORITY_FLAGS.map(p => {
               const active = priorities.includes(p.key)
               return (
-                <button key={p.key} type="button" onClick={() => togglePriority(p.key)}
+                <button key={p.key} aria-pressed={active} type="button" onClick={() => togglePriority(p.key)}
                   className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition-all
                     ${active
                       ? `${p.color} ring-2 ring-offset-1 shadow-sm ring-current/30`
                       : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}`}>
                   <i className={`bi ${p.icon} ${active ? '' : 'opacity-40'}`} />
                   {p.label}
-                  {active && <i className="bi bi-check ml-0.5 text-[10px]" />}
+                  {active && <i className="bi bi-check ml-0.5 text-xs" aria-hidden="true" />}
                 </button>
               )
             })}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1.5">Select all that apply.</p>
+          <p className="text-xs text-slate-500 mt-1.5">Select all that apply.</p>
         </div>
 
-        {/* ── 5. PURPOSE CHECKBOXES ── */}
         <div>
-          <SectionLabel num="5" title="Purpose / Action Required" />
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5 card-enhanced">
+          <div className="label">Purpose</div>
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 grid grid-cols-1 gap-1.5 ">
             {PURPOSES.map(p => {
               const isForward = p === 'Please return/forward to:'
               const active = purposes.includes(p)
               return (
                 <div key={p}>
                   <label className="flex items-center gap-2 cursor-pointer group py-1 px-1 rounded-lg hover:bg-white transition-colors">
-                    <div className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 border transition-all
-                      ${active ? 'bg-green-700 border-green-700' : 'bg-white border-slate-300 group-hover:border-green-400'}`}
-                      onClick={() => togglePurpose(p)}>
-                      {active && <i className="bi bi-check text-white text-[10px]" />}
-                    </div>
-                    <span className="text-xs text-slate-700 font-medium select-none" onClick={() => togglePurpose(p)}>
-                      {isForward ? 'Please return/forward to:' : p}
-                    </span>
+                    <input type="checkbox" checked={active} onChange={() => togglePurpose(p)} className="w-4 h-4 shrink-0" />
+                    <span className="text-sm text-slate-700">{p}</span>
                   </label>
                   {isForward && active && (
-                    <input className="input mt-1 ml-6 text-xs py-1.5 pl-3 pr-3 dispatch-input input-enhanced focus-ring" style={{ width: 'calc(100% - 24px)' }}
+                    <input aria-label="Forward to" className="input mt-1 ml-6 text-xs py-1.5 pl-3 pr-3 dispatch-input " style={{ width: 'calc(100% - 24px)' }}
                       placeholder="Specify recipient or office..."
                       value={forwardTo} onChange={e => setForwardTo(e.target.value)} />
                   )}
@@ -433,14 +409,13 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
           </div>
         </div>
 
-        {/* ── 6. ACTION ── */}
         <div>
-          <SectionLabel num="6" title="Action (Optional)" />
+          <div className="label">Decision</div>
           <div className="flex flex-wrap gap-2">
             {ACTION_OPTIONS.map(a => {
               const active = action === a.key
               return (
-                <button key={a.key} type="button"
+                <button key={a.key} aria-pressed={active} type="button"
                   onClick={() => setAction(active ? '' : a.key)}
                   className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition-all
                     ${active
@@ -448,54 +423,52 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
                       : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}`}>
                   <i className={`bi ${a.icon} ${active ? '' : 'opacity-40'}`} />
                   {a.key}
-                  {active && <i className="bi bi-check ml-0.5 text-[10px]" />}
+                  {active && <i className="bi bi-check ml-0.5 text-xs" aria-hidden="true" />}
                 </button>
               )
             })}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1.5">Optional — click again to deselect.</p>
+          <p className="text-xs text-slate-500 mt-1.5">Optional — click again to deselect.</p>
         </div>
 
-        {/* ── 7. REMARKS ── */}
+        </details>
+
         <div>
-          <SectionLabel num="7" title="Remarks / Comments (Optional)" />
-          <textarea className="input resize-none input-enhanced focus-ring" rows={3}
-            placeholder="Additional remarks or comments..."
+          <div className="label">Remarks</div>
+          <textarea aria-label="Remarks" className="input resize-none" rows={2}
+            placeholder="Add instructions or context"
             value={remarks} onChange={e => setRemarks(e.target.value)} />
         </div>
 
-        {/* ── 8. SENDER NAME ── */}
         <div>
-          <SectionLabel num="8" title="Dispatched By" />
+          <div className="label">Sender</div>
           <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dispatch-input-icon">
-              <i className="bi bi-pen-fill text-xs" />
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dispatch-input-icon">
+              <i className="bi bi-pen-fill text-xs" aria-hidden="true" />
             </span>
-            <input className="input pl-9 pr-3 dispatch-input input-enhanced focus-ring" placeholder="Your full name"
+            <input className="input pl-9 pr-3 dispatch-input " aria-label="Sender name" placeholder="Your full name"
               value={senderName} onChange={e => setSenderName(e.target.value)} />
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Auto-filled from your account. Edit if needed.</p>
         </div>
 
-        {/* ── 9. ATTACHMENTS ── */}
         <div>
-          <SectionLabel num="9" title="Attachments (Optional)" />
-          <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-200 rounded-xl p-5 cursor-pointer hover:border-green-400 hover:bg-green-50 transition-all group card-enhanced hover-lift">
-            <i className="bi bi-cloud-upload text-2xl text-slate-300 group-hover:text-green-500 transition-colors" />
-            <span className="text-xs font-semibold text-slate-400 group-hover:text-green-600">Click to attach files</span>
-            <span className="text-[10px] text-slate-300">PDF, Word, Excel, images, and more</span>
-            <input type="file" multiple accept={ACCEPT} className="hidden"
+          <div className="label">Attachments</div>
+          <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-200 rounded-xl p-5 cursor-pointer hover:border-green-400 hover:bg-green-50 transition-all group ">
+            <i className="bi bi-cloud-upload text-2xl text-slate-500 group-hover:text-green-500 transition-colors" aria-hidden="true" />
+            <span className="text-xs font-semibold text-slate-500 group-hover:text-green-600">Attach files</span>
+            <span className="text-xs text-slate-500">PDF, Word, Excel, images, and more</span>
+            <input type="file" multiple accept={ACCEPT} className="sr-only"
               onChange={e => setFiles(Array.from(e.target.files))} />
           </label>
           {files.length > 0 && (
             <div className="mt-2 space-y-1">
               {files.map((f, i) => (
                 <div key={i} className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
-                  <i className="bi bi-paperclip text-slate-400 text-xs" />
+                  <i className="bi bi-paperclip text-slate-500 text-xs" aria-hidden="true" />
                   <span className="text-xs text-slate-600 flex-1 truncate">{f.name}</span>
-                  <button type="button" onClick={() => setFiles(prev => prev.filter((_, j) => j !== i))}
-                    className="text-slate-300 hover:text-red-500 text-xs transition-colors">
-                    <i className="bi bi-x" />
+                  <button type="button" aria-label={'Remove ' + f.name} onClick={() => setFiles(prev => prev.filter((_, j) => j !== i))}
+                    className="text-slate-500 hover:text-red-500 text-xs transition-colors">
+                    <i className="bi bi-x" aria-hidden="true" />
                   </button>
                 </div>
               ))}
@@ -504,17 +477,15 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
         </div>
 
         {/* Alerts */}
-        {error   && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2 flex items-center gap-2"><i className="bi bi-exclamation-circle-fill" />{error}</div>}
-        {success && <div className="bg-green-50 border border-green-200 text-green-700 text-xs rounded-lg px-3 py-2 flex items-center gap-2"><i className="bi bi-check-circle-fill" />{success}</div>}
+        {error   && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2 flex items-center gap-2"><i className="bi bi-exclamation-circle-fill" aria-hidden="true" />{error}</div>}
+        {success && <div className="bg-green-50 border border-green-200 text-green-700 text-xs rounded-lg px-3 py-2 flex items-center gap-2"><i className="bi bi-check-circle-fill" aria-hidden="true" />{success}</div>}
 
         {/* Submit */}
-        <button className="btn-primary w-full py-3 btn-enhanced focus-ring" disabled={loading || selectedEmployees.length === 0}>
+        <button className="btn-primary w-full py-3 " disabled={loading || selectedEmployees.length === 0}>
           {loading
             ? <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin inline-block" /> Dispatching...</>
-            : <><i className="bi bi-send-fill" /> Dispatch to {selectedEmployees.length} {selectedEmployees.length === 1 ? 'person' : 'people'}</>}
+            : <><i className="bi bi-send-fill" aria-hidden="true" /> Dispatch to {selectedEmployees.length} {selectedEmployees.length === 1 ? 'person' : 'people'}</>}
         </button>
-      </form>
-
-    </div>
+    </form>
   )
 }

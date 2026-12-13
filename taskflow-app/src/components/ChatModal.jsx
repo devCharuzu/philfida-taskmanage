@@ -1,3 +1,5 @@
+import { EmptyState } from './TaskList'
+import DialogSurface from './DialogSurface'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useStore } from '../store/useStore'
 import { addComment, markChatRead, markChatNotificationsRead, parseMsg, unsendComment, hasUserRead } from '../lib/api'
@@ -255,7 +257,7 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
           to { opacity: 1; transform: translateY(0); }
         }
         .bubble-own {
-          background: #0e5c14;
+          background: #086449;
           color: white;
           border-bottom-right-radius: 5px;
         }
@@ -296,7 +298,7 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
         }
       `}</style>
 
-      <div className="chat-backdrop" onClick={e => e.target === e.currentTarget && onClose()}>
+      <DialogSurface aria-label="Task chat" onDismiss={menuFor ? () => setMenuFor(null) : onClose} className="chat-backdrop" onClick={e => e.target === e.currentTarget && onClose()}>
         <div className="chat-container relative" ref={wrapRef}>
           {/* Drag Overlay */}
           {isDragging && (
@@ -311,7 +313,7 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
 
           {/* Header — one close control per breakpoint (back on mobile, X on desktop),
               title and doc number on a single line instead of a stacked badge. */}
-          <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 flex-shrink-0 bg-[#0e5c14]">
+          <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 flex-shrink-0 bg-[#086449]">
             <button
               onClick={onClose}
               aria-label="Close chat"
@@ -348,11 +350,11 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
           >
             {comments.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-center px-6">
-                <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center mb-3">
-                  <i className="bi bi-chat-square-text text-xl text-green-600" />
-                </div>
-                <p className="mb-1 text-sm font-semibold text-slate-700">No messages yet</p>
-                <p className="mb-0 text-[13px] text-slate-500">Start the conversation below</p>
+                <EmptyState icon="chat-left-text">
+                  <strong>No messages yet</strong>
+                  <p className="mt-1">Send a message or attach a file below.</p>
+                  <i className="bi bi-arrow-down" aria-hidden="true" />
+                </EmptyState>
               </div>
             ) : (
               Object.entries(groupedMessages).map(([date, msgs]) => (
@@ -549,7 +551,7 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
               <textarea
                 ref={inputRef}
                 className="block w-full min-h-[40px] max-h-[120px] px-3.5 py-2.5 bg-slate-100 border-0 rounded-2xl text-sm leading-5 resize-none focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:bg-white transition-all duration-200"
-                placeholder="Type a message..."
+                aria-label="Message" placeholder="Write a message…"
                 value={text}
                 onChange={e => setText(e.target.value)}
                 onKeyDown={e => {
@@ -569,12 +571,12 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
 
             {/* Send Button */}
             <button
-              onClick={handleSend}
+              aria-label="Send message" onClick={handleSend}
               disabled={sending || (!text.trim() && files.length === 0)}
               className={`flex-shrink-0 h-10 w-10 flex items-center justify-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1
                 ${sending || (!text.trim() && files.length === 0)
                   ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                  : 'bg-[#0e5c14] text-white hover:bg-[#0a4a10] active:scale-95'
+                  : 'bg-[#086449] text-white hover:bg-[#053e32] active:scale-95'
                 }`}
             >
               {sending ? (
@@ -585,7 +587,7 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
             </button>
           </div>
         </div>
-      </div>
+      </DialogSurface>
 
       {lightboxFile && <Lightbox file={lightboxFile} onClose={() => setLightbox(null)} />}
     </>

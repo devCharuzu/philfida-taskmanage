@@ -75,36 +75,24 @@ function CardTimeline({ task, history }) {
 
   return (
     <div className="space-y-1.5">
-      {/* Step pills row */}
-      <div className="flex items-center gap-0">
+      <ol className="timeline-steps">
         {STATUS_STEPS.map((step, idx) => {
-          const done    = idx <= currentIdx
-          const current = idx === currentIdx
-          const time    = fmt(task[step.timeField])
+          const time = fmt(task[step.timeField])
           return (
-            <div key={step.key} className="flex items-center flex-shrink-0">
-              <div title={time?.exact}
-                className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] font-bold
-                  ${done
-                    ? `${step.bg} ${step.color} ${current ? 'ring-1 ring-offset-1 ring-current/30' : 'opacity-75'}`
-                    : 'bg-slate-50 border-slate-200 text-slate-300'}`}>
-                <i className={`bi ${step.icon}`} />
-                <span>{step.label}</span>
-                {done && time && <span className="opacity-70">· {time.relative}</span>}
-              </div>
-              {idx < STATUS_STEPS.length - 1 && (
-                <div className={`w-3 h-px mx-0.5 ${idx < currentIdx ? 'bg-slate-300' : 'bg-slate-200'}`} />
-              )}
-            </div>
+            <li key={step.key} data-done={idx <= currentIdx} aria-current={idx === currentIdx ? 'step' : undefined}>
+              <i className={'bi ' + step.icon} aria-hidden="true" />
+              <span>{step.label}</span>
+              {idx <= currentIdx && time && <small>{time.exact}</small>}
+            </li>
           )
         })}
-      </div>
+      </ol>
 
       {/* History toggle */}
       {history.length > 0 && (
         <div>
-          <button onClick={() => setShowHistory(v => !v)}
-            className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-green-700 font-semibold transition-colors">
+          <button aria-expanded={showHistory} onClick={() => setShowHistory(v => !v)}
+            className="flex items-center gap-1 text-xs min-h-8 text-green-700 hover:text-green-900 font-semibold transition-colors">
             <i className={`bi bi-${showHistory ? 'chevron-up' : 'clock-history'}`} />
             {showHistory ? 'Hide history' : `View history (${history.length})`}
           </button>
@@ -152,8 +140,8 @@ function TableTimeline({ task, history }) {
       {/* History toggle */}
       {history.length > 0 && (
         <div>
-          <button onClick={() => setShowHistory(v => !v)}
-            className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-green-700 font-semibold transition-colors mt-0.5">
+          <button aria-expanded={showHistory} onClick={() => setShowHistory(v => !v)}
+            className="flex items-center gap-1 text-xs min-h-8 text-green-700 hover:text-green-900 font-semibold transition-colors mt-0.5">
             <i className={`bi bi-${showHistory ? 'chevron-up' : 'clock-history'}`} />
             {showHistory ? 'Hide' : `History (${history.length})`}
           </button>
@@ -187,9 +175,9 @@ function HistoryLog({ history }) {
                 {h.Note && <p className="text-[10px] text-slate-400 mt-1 italic">{h.Note}</p>}
               </div>
               {t && (
-                <div className="flex-shrink-0 text-right">
+                <div className="max-w-[45%] text-right">
                   <p className="text-[10px] text-slate-400 font-medium">{t.relative}</p>
-                  <p className="text-[9px] text-slate-300 whitespace-nowrap mt-0.5">{t.exact}</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">{t.exact}</p>
                 </div>
               )}
             </div>

@@ -27,7 +27,7 @@ export default function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [connectionError, setConnectionError] = useState('')
+  const [connectionError, setConnectionError] = useState(false)
   const [showStatusCheck, setShowStatusCheck] = useState(false)
   const [statusCheckId, setStatusCheckId] = useState('')
   const [statusChecking, setStatusChecking] = useState(false)
@@ -46,35 +46,9 @@ export default function LoginPage() {
         // Not select('count'): aggregates need table-wide SELECT, which is
         // revoked by design. A granted column proves reachability just as well.
         const { error } = await supabase.from('Users').select('ID').limit(1)
-        if (error) {
-          if (error.message?.includes('Legacy API keys are disabled')) {
-            setConnectionError(`
-Supabase Connection Error: Legacy API Keys Disabled
-
-Your Supabase project has disabled legacy API keys. This prevents the app from connecting to the database.
-
-To fix this issue:
-
-OPTION 1: Re-enable Legacy Keys (Quick Fix)
-1. Go to your Supabase Dashboard
-2. Navigate to Settings > API  
-3. Scroll down to "Legacy API Keys" section
-4. Click "Re-enable legacy API keys"
-
-OPTION 2: Update to New Keys (Recommended)
-1. In Supabase Dashboard > Settings > API
-2. Find the "New API Keys" section  
-3. Copy the new "Publishable" key
-4. Update your .env.local file with the new key
-
-The application cannot function until this is resolved.
-            `)
-          } else {
-            setConnectionError(`Database connection error: ${error.message}`)
-          }
-        }
-      } catch (e) {
-        setConnectionError(`Failed to connect to database: ${e.message}`)
+        setConnectionError(Boolean(error))
+      } catch {
+        setConnectionError(true)
       }
     }
 
@@ -326,7 +300,13 @@ The application cannot function until this is resolved.
     finally { setLoading(false) }
   }
 
-  function switchTab(t) { setTab(t); setError(''); setSuccess('') }
+  function switchTab(t) {
+    setTab(t)
+    setError('')
+    setSuccess('')
+    setShowStatusCheck(false)
+    requestAnimationFrame(() => document.getElementById('auth-title')?.focus())
+  }
 
   // Live approval watch: after registering (or hitting a "pending" login),
   // subscribe to this user's row — when the Director flips AccountStatus to
@@ -386,7 +366,7 @@ The application cannot function until this is resolved.
   if (googleLoading) {
     return (
       <div
-        className="min-h-screen flex items-center justify-center login-gradient"
+        className="min-h-screen flex items-center justify-center bg-green-900"
         role="status"
         aria-live="polite"
       >
@@ -400,8 +380,7 @@ The application cannot function until this is resolved.
   }
 
   return (
-    <div className="fixed inset-0 w-full h-full login-gradient">
-
+    <div className="auth-layout">
       {/* ── ACCOUNT APPROVED TOAST (live, via realtime watch) ── */}
       {approvedToast && (
         <div role="status" className="fixed top-4 right-4 z-toast max-w-sm w-full bg-green-900 text-white rounded-xl shadow-lg border border-green-800/60 p-4 animate-in-right flex items-start gap-3">
@@ -420,66 +399,25 @@ The application cannot function until this is resolved.
         </div>
       )}
 
-      {/* Scrollable container */}
-      <div className="w-full h-full overflow-y-auto">
-        <div className="min-h-full flex items-center justify-center p-4 py-10">
 
-          {/* Login Card */}
-          <div className="w-[clamp(300px,90vw,420px)]">
+      <header className="auth-brand">
+        <div className="agency">
+          <img src="/philfida-seal.webp" width="62" height="62" alt="PhilFIDA" />
+          <div><span>Republic of the Philippines</span>Philippine Fiber Industry<br />Development Authority</div>
+        </div>
+        <div className="auth-wordmark">
+          <h1>Task<span>Flow</span></h1>
+          <p>Task Management System</p>
+        </div>
+        <FlowLines />
+        <small>© {new Date().getFullYear()} PhilFIDA</small>
+      </header>
 
-            {/* Header with logos */}
-            <div className="text-center mb-7">
-              <div className="flex justify-center items-center mb-5">
-                {/* PhilFIDA Logo */}
-                <div className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center overflow-hidden p-1.5 shadow-md shadow-black/20">
-                  <img src="/philfida-logo.png" alt="PhilFIDA Logo" className="w-full h-full object-contain"
-                    onError={e => { e.target.style.display = 'none'; e.target.parentElement.innerHTML = '<span class="text-sm font-bold text-green-800">PhilFIDA</span>' }} />
-                </div>
-              </div>
-
-              <p className="text-green-300 text-[10px] font-semibold uppercase tracking-widest mb-2">Republic of the Philippines</p>
-              <h1 className="text-white font-bold text-lg leading-snug">
-                Philippine Fiber Industry<br />
-                <span className="text-yellow-300">Development Authority</span>
-              </h1>
-              <p className="text-green-300/80 text-xs mt-2 font-medium">Task Management System</p>
-            </div>
-
-            {/* Main Card */}
-            <div className="bg-white rounded-2xl shadow-xl shadow-black/25 overflow-hidden">
-
-              {/* Tab switcher */}
-              <div className="flex p-1.5 bg-slate-50 border-b border-slate-100" role="tablist">
-                <button 
-                  role="tab"
-                  aria-selected={tab === 'login'}
-                  aria-controls="panel-login"
-                  id="tab-login"
-                  onClick={() => switchTab('login')}
-                  className={`flex-1 py-3 px-6 text-sm font-bold rounded-2xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-inset ${tab === 'login'
-                    ? 'bg-white text-green-800 shadow-sm'
-                    : 'text-slate-500 hover:text-green-700 hover:bg-white/50'
-                    }`}
-                >
-                  Sign In
-                </button>
-                <button 
-                  role="tab"
-                  aria-selected={tab === 'register'}
-                  aria-controls="panel-register"
-                  id="tab-register"
-                  onClick={() => switchTab('register')}
-                  className={`flex-1 py-3 px-6 text-sm font-bold rounded-2xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-inset ${tab === 'register'
-                    ? 'bg-white text-green-800 shadow-sm'
-                    : 'text-slate-500 hover:text-green-700 hover:bg-white/50'
-                    }`}
-                >
-                  Register
-                </button>
-              </div>
-
-              {/* Form content wrapper - padding only to avoid nested card boundaries */}
-              <div className="p-6 sm:p-8 space-y-6">
+      <main className="auth-main">
+        <div className="auth-form" key={tab}>
+          {tab !== 'login' && <button className="auth-link auth-back" onClick={() => switchTab('login')}><i className="bi bi-arrow-left" aria-hidden="true" /> Back to sign in</button>}
+          <h2 id="auth-title" tabIndex={-1}>{tab === 'login' ? 'Welcome back' : tab === 'google' ? 'Sign in with Google' : 'Create an account'}</h2>
+          <p className="auth-intro">{tab === 'login' ? 'Sign in to your PhilFIDA workspace.' : tab === 'google' ? 'Select your region. This is only used for new accounts.' : 'Submit your details for Director approval.'}</p>
 
                 {/* Alerts */}
                 {connectionError && (
@@ -487,7 +425,8 @@ The application cannot function until this is resolved.
                     <div className="flex items-start gap-3">
                       <i className="bi bi-exclamation-triangle-fill flex-shrink-0 mt-0.5 text-red-600" aria-hidden="true" />
                       <div className="text-sm leading-relaxed">
-                        <pre className="whitespace-pre-wrap font-sans font-medium">{connectionError}</pre>
+                        We couldn’t reach TaskFlow. Check your connection and try again.{' '}
+                        <button type="button" className="font-semibold underline" onClick={() => window.location.reload()}>Retry</button>
                       </div>
                     </div>
                   </div>
@@ -505,68 +444,35 @@ The application cannot function until this is resolved.
                   </div>
                 )}
 
-                {/* SIGN IN TAB */}
-                {tab === 'login' && (
-                  <div id="panel-login" role="tabpanel" aria-labelledby="tab-login" className="space-y-6">
-                    <div className="text-center">
-                      <h2 className="text-lg lg:text-xl font-bold text-slate-800 mb-1">Welcome Back</h2>
-                      <p className="text-slate-500 text-xs sm:text-sm font-semibold">Sign in to access your dashboard</p>
-                    </div>
 
-                    {/* Google Sign In */}
-                    <div>
-                      <label htmlFor="google-region" className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Region for Google sign-in</label>
-                      <div className="relative mb-2.5">
-                        <select
-                          id="google-region"
-                          className="w-full pl-3.5 pr-9 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:ring-2 focus:ring-green-600/20 focus:border-green-600 transition-all text-xs font-semibold text-slate-700 appearance-none"
-                          value={googleRegion}
-                          onChange={e => setGoogleRegion(e.target.value)}
-                        >
-                          {REGIONS.map(r => <option key={r} value={r}>{r}</option>)}
-                        </select>
-                        <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                          <i className="bi bi-chevron-down text-xs" aria-hidden="true" />
-                        </div>
-                      </div>
-                      <p className="text-[10px] text-slate-400 mb-2.5 -mt-1">Only used if this Google account creates a new registration.</p>
-                    </div>
-                    <button
-                      onClick={handleGoogleSignIn}
-                      disabled={googleLoading}
-                      className="w-full flex items-center justify-center gap-3 bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 hover:text-slate-900 font-bold text-sm rounded-xl py-3 px-4 transition-all duration-200 shadow-sm hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 disabled:opacity-60"
-                    >
-                      <svg width="20" height="20" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                        <path d="M47.532 24.552c0-1.636-.147-3.2-.42-4.704H24v8.898h13.204c-.568 3.072-2.292 5.676-4.884 7.42v6.168h7.908c4.624-4.26 7.304-10.54 7.304-17.782z" fill="#4285F4" />
-                        <path d="M24 48c6.636 0 12.204-2.196 16.272-5.952l-7.908-6.168c-2.196 1.476-5.004 2.34-8.364 2.34-6.432 0-11.88-4.344-13.824-10.176H2.016v6.372C6.072 42.9 14.448 48 24 48z" fill="#34A853" />
-                        <path d="M10.176 28.044A14.88 14.88 0 019.396 24c0-1.392.24-2.748.672-4.02v-6.372H2.016A23.988 23.988 0 000 24c0 3.876.936 7.548 2.016 10.392l8.16-6.348z" fill="#FBBC05" />
-                        <path d="M24 9.54c3.624 0 6.876 1.248 9.432 3.696l7.08-7.08C36.192 2.196 30.636 0 24 0 14.448 0 6.072 5.1 2.016 13.608l8.16 6.372C12.12 13.884 17.568 9.54 24 9.54z" fill="#EA4335" />
-                      </svg>
-                      Continue with Google
-                    </button>
+          {tab === 'google' && (
+            <div className="space-y-5">
+              <label className="block">Assigned region
+                <select className="mt-2" value={googleRegion} onChange={e => setGoogleRegion(e.target.value)}>
+                  {REGIONS.map(r => <option key={r}>{r}</option>)}
+                </select>
+              </label>
+              <button className="btn-primary-gradient w-full" onClick={handleGoogleSignIn} disabled={googleLoading}>
+                Continue to Google <i className="bi bi-arrow-up-right" aria-hidden="true" />
+              </button>
+            </div>
+          )}
 
-                    <div className="relative my-6">
-                      <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                        <div className="w-full border-t border-slate-100" />
-                      </div>
-                      <div className="relative flex justify-center text-xs text-slate-500 font-bold uppercase tracking-wider">
-                        <span className="px-4 bg-white text-slate-500">or sign in with ID</span>
-                      </div>
-                    </div>
-
+          {tab === 'login' && (
+            <div id="panel-login">
                     {/* Manual login form */}
                     <form onSubmit={handleLogin} className="space-y-4">
                       <div>
-                        <label htmlFor="login-id" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Employee ID No.</label>
+                        <label htmlFor="login-id" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Employee ID</label>
                         <div className="relative">
                           <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                            <i className="bi bi-person-fill text-base" aria-hidden="true" />
+                            <i className="bi bi-person text-base" aria-hidden="true" />
                           </div>
                           <input
                             id="login-id"
                             type="text"
-                            className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-green-600/20 focus:border-green-600 transition-all"
-                            placeholder="Enter your Employee ID No."
+                            className="with-icon"
+                            placeholder="Employee ID"
                             value={loginId}
                             onChange={e => setLoginId(e.target.value)}
                             autoComplete="username"
@@ -586,11 +492,11 @@ The application cannot function until this is resolved.
                         <label htmlFor="login-pass" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Password</label>
                         <div className="relative">
                           <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                            <i className="bi bi-lock-fill text-base" aria-hidden="true" />
+                            <i className="bi bi-lock text-base" aria-hidden="true" />
                           </div>
                           <input
-                            id="login-pass"
-                            className="w-full pl-11 pr-11 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-green-600/20 focus:border-green-600 transition-all text-sm font-semibold text-slate-800 placeholder-slate-400"
+                            id="login-pass" autoComplete="current-password"
+                            className="with-icon"
                             type={showPass ? 'text' : 'password'}
                             placeholder="Enter your password"
                             value={loginPass}
@@ -608,7 +514,7 @@ The application cannot function until this is resolved.
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between pt-1">
+                      <div className="flex items-center justify-between pt-1 auth-options">
                         <label htmlFor="remember-me" className="flex items-center gap-2.5 cursor-pointer group">
                           <div className="relative flex items-center justify-center">
                             <input
@@ -620,13 +526,14 @@ The application cannot function until this is resolved.
                             />
                             <i className="bi bi-check text-white text-sm absolute opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none" aria-hidden="true" />
                           </div>
-                          <span className="text-sm text-slate-700 group-hover:text-slate-900 transition-colors font-semibold">Remember me</span>
+                          <span className="text-sm text-slate-700 group-hover:text-slate-900 transition-colors font-semibold">Remember my ID</span>
                         </label>
+                        <button type="button" className="auth-link" aria-expanded={showStatusCheck} onClick={() => { setShowStatusCheck(v => !v); setStatusResult(null) }}>Check account status</button>
                       </div>
 
                       <button
                         type="submit"
-                        className="btn-primary-gradient w-full py-3 px-6 text-white font-bold text-sm rounded-xl transition-all duration-200 shadow-sm hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 disabled:opacity-60 mt-2"
+                        className="btn-primary-gradient w-full"
                         disabled={loading}
                       >
                         {loading ? (
@@ -635,28 +542,17 @@ The application cannot function until this is resolved.
                             Signing in...
                           </span>
                         ) : (
-                          'Sign In'
+                          <>Sign in <i className="bi bi-arrow-right" aria-hidden="true" /></>
                         )}
                       </button>
                     </form>
-
-                    {/* Self-serve approval status check */}
-                    <div className="text-center">
-                      <button
-                        type="button"
-                        onClick={() => { setShowStatusCheck(v => !v); setStatusResult(null) }}
-                        className="text-xs font-semibold text-slate-500 hover:text-green-700 transition-colors"
-                      >
-                        Waiting for approval? Check your account status
-                      </button>
-                    </div>
 
                     {showStatusCheck && (
                       <form onSubmit={handleCheckStatus} className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
                         <div className="flex gap-2">
                           <input
-                            className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-600/20 focus:border-green-600 transition-all text-sm font-semibold text-slate-800 placeholder-slate-400"
-                            placeholder="Employee ID No. or Google email"
+                            className="min-w-0 flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-600/20 focus:border-green-600 transition-all text-sm font-semibold text-slate-800 placeholder-slate-400"
+                            aria-label="Employee ID or Google email" placeholder="Employee ID or Google email"
                             value={statusCheckId}
                             onChange={e => { setStatusCheckId(e.target.value); setStatusResult(null) }}
                           />
@@ -669,30 +565,42 @@ The application cannot function until this is resolved.
                           </button>
                         </div>
                         {statusResult === 'active' && (
-                          <p className="flex items-center gap-2 text-xs font-semibold text-green-800">
+                          <p role="status" className="flex items-center gap-2 text-xs font-semibold text-green-800">
                             <i className="bi bi-check-circle-fill text-green-600" aria-hidden="true" />
                             Your account is active — you can sign in above.
                           </p>
                         )}
                         {statusResult === 'inactive' && (
-                          <p className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                          <p role="status" className="flex items-center gap-2 text-xs font-semibold text-slate-600">
                             <i className="bi bi-hourglass-split text-amber-600" aria-hidden="true" />
                             Not active yet. Check back later or contact your Director.
                           </p>
                         )}
                       </form>
                     )}
-                  </div>
-                )}
 
-                {/* REGISTER TAB */}
-                {tab === 'register' && (
-                  <div id="panel-register" role="tabpanel" aria-labelledby="tab-register" className="space-y-6">
-                    <div className="text-center">
-                      <h2 className="text-lg lg:text-xl font-bold text-slate-800 mb-1">Create Account</h2>
-                      <p className="text-slate-500 text-xs sm:text-sm font-semibold">Submit your registration for approval</p>
-                    </div>
+              <div className="auth-rule">or</div>
+                    <button
+                      type="button" onClick={() => switchTab('google')}
+                      disabled={googleLoading}
+                      className="auth-google"
+                    >
+                      <svg width="20" height="20" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                        <path d="M47.532 24.552c0-1.636-.147-3.2-.42-4.704H24v8.898h13.204c-.568 3.072-2.292 5.676-4.884 7.42v6.168h7.908c4.624-4.26 7.304-10.54 7.304-17.782z" fill="#4285F4" />
+                        <path d="M24 48c6.636 0 12.204-2.196 16.272-5.952l-7.908-6.168c-2.196 1.476-5.004 2.34-8.364 2.34-6.432 0-11.88-4.344-13.824-10.176H2.016v6.372C6.072 42.9 14.448 48 24 48z" fill="#34A853" />
+                        <path d="M10.176 28.044A14.88 14.88 0 019.396 24c0-1.392.24-2.748.672-4.02v-6.372H2.016A23.988 23.988 0 000 24c0 3.876.936 7.548 2.016 10.392l8.16-6.348z" fill="#FBBC05" />
+                        <path d="M24 9.54c3.624 0 6.876 1.248 9.432 3.696l7.08-7.08C36.192 2.196 30.636 0 24 0 14.448 0 6.072 5.1 2.016 13.608l8.16 6.372C12.12 13.884 17.568 9.54 24 9.54z" fill="#EA4335" />
+                      </svg>
+                      Continue with Google
+                    </button>
 
+
+              <div className="auth-swap">New to TaskFlow? <button className="auth-link" onClick={() => switchTab('register')}>Create an account</button></div>
+            </div>
+          )}
+
+          {tab === 'register' && (
+            <div id="panel-register" className="space-y-5">
                     <div className="bg-amber-50/60 border border-amber-200/50 rounded-2xl overflow-hidden">
                       <button
                         type="button"
@@ -701,12 +609,12 @@ The application cannot function until this is resolved.
                         className="w-full flex items-center gap-3 p-4 text-left"
                       >
                         <i className="bi bi-info-circle-fill text-amber-600 flex-shrink-0 text-lg" aria-hidden="true" />
-                        <p className="flex-1 font-bold text-xs sm:text-sm text-amber-950">Account Approval Required</p>
+                        <p className="flex-1 font-bold text-xs sm:text-sm text-amber-950">How approval works</p>
                         <i className={`bi bi-chevron-down text-amber-600 text-xs flex-shrink-0 transition-transform duration-200 ${showApprovalInfo ? 'rotate-180' : ''}`} aria-hidden="true" />
                       </button>
                       {showApprovalInfo && (
                         <p className="text-xs sm:text-sm text-amber-900 leading-relaxed font-medium px-4 pb-4 -mt-1 pl-11">
-                          Your account will be reviewed and approved by your Region's Director before you can sign in. After submitting, you'll see the Director's current availability — and if you keep this page open, you'll be notified here the moment your account is approved. You can also check anytime via "Check your account status" on the Sign In tab.
+                          Your regional director reviews new accounts. Leave this page open to receive an approval notice, or choose “Check account status” when you return.
                         </p>
                       )}
                     </div>
@@ -717,7 +625,7 @@ The application cannot function until this is resolved.
                           <label htmlFor="reg-name" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Full Name</label>
                           <input
                             id="reg-name"
-                            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-green-600/20 focus:border-green-600 transition-all text-sm font-semibold text-slate-800 placeholder-slate-400"
+                            className="w-full"
                             placeholder="Juan dela Cruz"
                             value={regName}
                             onChange={e => setRegName(e.target.value)}
@@ -729,7 +637,7 @@ The application cannot function until this is resolved.
                           <label htmlFor="reg-id" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Employee ID No.</label>
                           <input
                             id="reg-id"
-                            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-green-600/20 focus:border-green-600 transition-all text-sm font-semibold text-slate-800 placeholder-slate-400"
+                            className="w-full"
                             placeholder="e.g. 001"
                             value={regId}
                             onChange={e => setRegId(e.target.value)}
@@ -742,13 +650,12 @@ The application cannot function until this is resolved.
                         <label htmlFor="reg-email" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Email Address <span className="text-slate-400 font-normal lowercase">(optional)</span></label>
                         <input
                           id="reg-email"
-                          className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-green-600/20 focus:border-green-600 transition-all text-sm font-semibold text-slate-800 placeholder-slate-400"
+                          className="w-full"
                           type="email"
                           placeholder="juan@gmail.com"
                           value={regEmail}
                           onChange={e => setRegEmail(e.target.value)}
                         />
-                        <p className="text-[11px] text-slate-400 mt-1.5">Optional — for account records and the Director's reference.</p>
                       </div>
 
                       <div>
@@ -756,7 +663,7 @@ The application cannot function until this is resolved.
                         <div className="relative">
                           <select
                             id="reg-region"
-                            className="w-full pl-4 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-green-600/20 focus:border-green-600 transition-all text-sm font-semibold text-slate-800 appearance-none"
+                            className="w-full"
                             value={regRegion}
                             onChange={e => setRegRegion(e.target.value)}
                             required
@@ -773,10 +680,10 @@ The application cannot function until this is resolved.
                         <label htmlFor="reg-pass" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Password</label>
                         <div className="relative">
                           <input
-                            id="reg-pass"
-                            className="w-full pl-4 pr-11 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-green-600/20 focus:border-green-600 transition-all text-sm font-semibold text-slate-800 placeholder-slate-400"
+                            id="reg-pass" autoComplete="new-password"
+                            className="w-full"
                             type={showRegPass ? 'text' : 'password'}
-                            placeholder="Create a secure password"
+                            placeholder="Create a password"
                             value={regPass}
                             onChange={e => setRegPass(e.target.value)}
                             required
@@ -795,14 +702,14 @@ The application cannot function until this is resolved.
                       <div>
                         <label htmlFor="reg-confirm-pass" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Confirm Password</label>
                         <input
-                          id="reg-confirm-pass"
+                          id="reg-confirm-pass" autoComplete="new-password"
                           className={`w-full px-4 py-3 bg-slate-50 border rounded-xl focus:outline-none focus:bg-white focus:ring-2 transition-all text-sm font-semibold text-slate-800 placeholder-slate-400 ${
                             regConfirmPass && regConfirmPass !== regPass
                               ? 'border-red-300 focus:ring-red-500/20 focus:border-red-500'
                               : 'border-slate-200 focus:ring-green-600/20 focus:border-green-600'
                           }`}
                           type={showRegPass ? 'text' : 'password'}
-                          placeholder="Re-enter your password"
+                          placeholder="Repeat password"
                           value={regConfirmPass}
                           onChange={e => setRegConfirmPass(e.target.value)}
                           required
@@ -814,7 +721,7 @@ The application cannot function until this is resolved.
 
                       <button
                         type="submit"
-                        className="btn-primary-gradient w-full py-3 px-6 text-white font-bold text-sm rounded-xl transition-all duration-200 shadow-sm hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 disabled:opacity-60 mt-2"
+                        className="btn-primary-gradient w-full"
                         disabled={loading}
                       >
                         {loading ? (
@@ -832,18 +739,31 @@ The application cannot function until this is resolved.
                     </form>
                   </div>
                 )}
-              </div>
-            </div>
 
-            {/* Footer */}
-            <div className="text-center mt-5">
-              <p className="text-green-300/70 text-[11px]">
-                © {new Date().getFullYear()} Philippine Fiber Industry Development Authority
-              </p>
-            </div>
-          </div>
         </div>
-      </div>
+      </main>
     </div>
+  )
+}
+
+// A single route connects dispatch, receipt and completion.
+function FlowLines() {
+  return (
+    <svg className="flow-lines" viewBox="0 0 640 240" fill="none" aria-hidden="true">
+      {Array.from({ length: 17 }, (_, i) => (
+        <path key={i} transform={`translate(0 ${i * 5})`} stroke="currentColor" opacity={0.32 - i * 0.015}
+          d="M-10 155H125C222 155 226 68 321 68H375C475 68 465 6 565 6H650" />
+      ))}
+      <path id="flow-route" stroke="#ffc550" strokeWidth="1.6" d="M-10 175H125C222 175 226 88 321 88H375C475 88 465 26 565 26H650" />
+      <use href="#flow-route" className="flow-motion" />
+      {[[125,175,'send'], [321,88,'inbox'], [565,26,'check2']].map(([x,y,icon]) => (
+        <g key={icon} transform={`translate(${x} ${y})`}>
+          <circle r="24" fill={icon === 'check2' ? '#ffc550' : '#064337'} stroke="#ffc550" strokeWidth="1.5" />
+          <foreignObject x="-16" y="-16" width="32" height="32">
+            <i className={`bi bi-${icon}`} />
+          </foreignObject>
+        </g>
+      ))}
+    </svg>
   )
 }

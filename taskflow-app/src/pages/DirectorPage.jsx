@@ -1,14 +1,13 @@
+import DialogSurface from '../components/DialogSurface'
 import { useState, useRef, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useStore } from '../store/useStore'
-import { supabase } from '../lib/supabase'
 import { useSync } from '../hooks/useSync'
-import { toggleArchive, getStatusBadgeClass, getPriorityClass, getUnreadCommentCount, deleteTask, deleteTasks, restoreTasks, logHistory, createTasks } from '../lib/api'
-import PresenceToggle, { normalizeStatus } from '../components/PresenceToggle'
+import { toggleArchive, deleteTask, deleteTasks, restoreTasks, logHistory, createTasks } from '../lib/api'
 import PersonnelStatusPanel from '../components/PersonnelStatusPanel'
-import { UpcomingAvailabilityButton as UpcomingAvailabilityPanel } from '../components/UpcomingAvailabilityPanel'
-import NotificationBell from '../components/NotificationBell'
+import TaskList, { TaskHeading } from '../components/TaskList'
+import TaskBrowser from '../components/TaskBrowser'
+import Workspace from '../components/Workspace'
 import UserProfileTab from '../components/UserProfileTab'
 import AnnouncementsTab from '../components/AnnouncementsTab'
 import CreateTaskForm from '../components/CreateTaskForm'
@@ -17,17 +16,7 @@ import EditTaskModal from '../components/EditTaskModal'
 import ChatModal from '../components/ChatModal'
 import Lightbox from '../components/Lightbox'
 import UserManagement from '../components/UserManagement'
-import TaskTimeline from '../components/TaskTimeline'
-import UserStatusPopover from '../components/UserStatusPopover'
-import DeadlineProgress from '../components/DeadlineProgress'
 import PersonalCalendarTab, { checkAndApplyScheduledPresence } from '../components/PersonalCalendarTab'
-
-// ── Status config ─────────────────────────────────────────────────────────────
-const STATUS_CFG = {
-  Available:        { dot: 'bg-emerald-500', text: 'text-emerald-700', bg: 'bg-emerald-50' },
-  'Official Travel': { dot: 'bg-blue-500',    text: 'text-blue-700',    bg: 'bg-blue-50' },
-  'On Leave':        { dot: 'bg-red-500',      text: 'text-red-700',     bg: 'bg-red-50' },
-}
 
 export default function DirectorPage() {
   const session    = useStore(s => s.session)
@@ -38,9 +27,6 @@ export default function DirectorPage() {
   const [chat,          setChat]          = useState(null)
   const [editTask,      setEditTask]      = useState(null)
   const [lightboxFile,  setLightboxFile]  = useState(null)
-  const [sidebarOpen,   setSidebarOpen]   = useState(false)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('pf_sidebar_collapsed') === '1')
-  const toggleSidebarCollapsed = () => setSidebarCollapsed(v => { localStorage.setItem('pf_sidebar_collapsed', v ? '0' : '1'); return !v })
   const [drawerOpen,    setDrawerOpen]    = useState(false)
   const [selected,      setSelected]      = useState([])
   const [bulkLoading,   setBulkLoading]   = useState(null)
@@ -116,8 +102,6 @@ export default function DirectorPage() {
     .slice().reverse()
 
   // Filters for task table
-  const [filterUnit,   setFilterUnit]   = useState('All')
-  const [filterStatus, setFilterStatus] = useState('All')
   const [filterSearch, setFilterSearch] = useState('')
   const [archiveSearch, setArchiveSearch] = useState('')
 
@@ -132,76 +116,11 @@ export default function DirectorPage() {
   const nonDirectors  = globalData.users.filter(u => u.Role !== 'Director' && u.AccountStatus === 'Active')
   const units         = [...new Set(nonDirectors.map(u => u.Unit || u.Office).filter(Boolean))]
 
-  // Filtered task list
-  const filteredTasks = activeTasks.filter(t => {
-    const emp = globalData.users.find(u => String(u.ID) === String(t.EmployeeID))
-    const unit = emp?.Unit || emp?.Office || ''
-    if (filterUnit   !== 'All' && unit !== filterUnit)        return false
-    if (filterStatus !== 'All' && t.Status !== filterStatus)  return false
-    if (filterSearch) {
-      const q = filterSearch.toLowerCase()
-      if (!t.Title?.toLowerCase().includes(q) && !t.EmployeeName?.toLowerCase().includes(q)) return false
-    }
-    return true
-  })
-
-  // Separate tasks by assignment source using history
-  // Task classification keys off the "Dispatched" history row. That row stores
-  // the actor's *display name* as it was at dispatch time, so renaming a user
-  // used to orphan every task they had dispatched: it matched neither the
-  // director bucket nor the unit-head one and rendered nowhere, while still
-  // being counted in the totals. Match on the stable ActorID first and fall
-  // back to the name only for legacy rows written before ActorID existed.
-  const dispatchEntryFor = (t) =>
-    globalData.history.find(h => String(h.TaskID) === String(t.TaskID) && h.Action === 'Dispatched')
-
-  const actorUserFor = (entry) => {
-    if (!entry) return null
-    if (entry.ActorID) {
-      const byId = globalData.users.find(u => String(u.ID) === String(entry.ActorID))
-      if (byId) return byId
-    }
-    return globalData.users.find(u => u.Name === entry.Actor || String(u.ID) === String(entry.Actor)) || null
-  }
-
-  const directorDispatchedTasks = filteredTasks.filter(t => {
-    const entry = dispatchEntryFor(t)
-    if (!entry) return false
-    if (entry.ActorID && String(entry.ActorID) === String(session?.ID)) return true
-    const actorUser = actorUserFor(entry)
-    if (actorUser) return actorUser.Role === 'Director'
-    // Legacy row with no resolvable user — fall back to the recorded name.
-    return entry.Actor === session?.Name ||
-      (session?.Name && entry.Actor?.toLowerCase() === session?.Name?.toLowerCase())
-  })
-
-  const unitHeadDispatchedTasks = filteredTasks.filter(t => {
-    const entry = dispatchEntryFor(t)
-    if (!entry) return false
-    if (entry.ActorID && String(entry.ActorID) === String(session?.ID)) return false
-    const actorUser = actorUserFor(entry)
-    if (actorUser) return actorUser.Role === 'Unit Head'
-    return !!entry.Actor?.toLowerCase().includes('unit head')
-  })
-
-  // Catch-all: anything the two buckets above did not claim — including tasks
-  // with no Dispatched row at all. Without this a task can be counted yet never
-  // rendered, which is how completed tasks appeared to "vanish".
-  const unassignedTasks = filteredTasks.filter(t =>
-    !directorDispatchedTasks.includes(t) && !unitHeadDispatchedTasks.includes(t)
-  )
-
-  // Add unassigned tasks to director dispatched tasks as fallback
-  const finalDirectorDispatchedTasks = [...directorDispatchedTasks, ...unassignedTasks]
-
   async function handleArchive(taskId, archived) {
     await toggleArchive(taskId, archived)
     await logHistory(taskId, archived ? 'Archived' : 'Restored', session?.Name || 'Director')
     await sync()
   }
-
-
-
 
   function toggleSelect(taskId) {
     setSelected(prev => prev.includes(taskId) ? prev.filter(id => id !== taskId) : [...prev, taskId])
@@ -222,371 +141,57 @@ export default function DirectorPage() {
     setSelected([]); setDeleteConfirm(false); await sync(); setBulkLoading(null)
   }
 
-  const stats = {
-    total:     activeTasks.length,
-    assigned:  activeTasks.filter(t => t.Status === 'Assigned').length,
-    received:  activeTasks.filter(t => t.Status === 'Received').length,
-    completed: activeTasks.filter(t => t.Status === 'Completed').length,
+  const taskProps = {
+    session, data: globalData, onEdit: setEditTask, onFile: setLightboxFile, onArchive: handleArchive,
+    onChat: task => setChat({ taskId: task.TaskID, taskTitle: task.Title }),
   }
 
   return (
-    <div className="h-dvh flex overflow-hidden page-bg">
+    <>
+      <Workspace tab={tab} setTab={setTab} badges={{ users: pendingUsers }}>
 
-      {/* ── SIDEBAR ──────────────────────────────────────────── */}
-      {/* ── SIDEBAR OVERLAY (mobile) ── */}
-      {sidebarOpen && <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />}
-
-      <aside className={`sidebar-responsive sidebar-gradient fixed md:relative inset-y-0 left-0 z-50 md:z-auto flex flex-col flex-shrink-0 h-full transition-all duration-300 ease-in-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
-
-        {/* ── Branding + Notification row ── */}
-        <div className="sb-head flex items-center justify-between px-4 py-4 border-b border-white/10 flex-shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 bg-white/15 rounded-lg flex items-center justify-center flex-shrink-0 border border-white/20">
-              <img src="/philfida-logo.png" alt="PhilFIDA Logo" className="w-6 h-6 object-contain"
-                onError={e => { e.target.style.display='none'; e.target.parentElement.innerHTML='<span style="font-size:10px;font-weight:900;color:white;">PF</span>' }} />
-            </div>
-            <div className="sidebar-hide flex flex-col min-w-0">
-              <span className="text-white font-black text-[11px] tracking-wider uppercase leading-none">PhilFIDA</span>
-              <span className="text-green-300 font-bold text-[10px] mt-0.5 leading-none">Task Management System</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-1 flex-shrink-0">
-            <NotificationBell />
-            <button onClick={() => setSidebarOpen(false)} className="md:hidden p-1 text-green-300 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-400 rounded">
-              <i className="bi bi-x-lg text-base" aria-hidden="true" />
-              <span className="sr-only">Close sidebar</span>
-            </button>
-          </div>
-        </div>
-
-        {/* ── Nav ── */}
-        <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
-          {[
-            { key: 'monitor', icon: 'bi-speedometer2',  label: 'Task Monitor' },
-            { key: 'archive', icon: 'bi-archive',        label: 'Archive' },
-            { key: 'calendar', icon: 'bi-calendar3',     label: 'Personal Calendar' },
-            { key: 'users',   icon: 'bi-people-fill',    label: 'User Management', badge: pendingUsers },
-            { key: 'announcements', icon: 'bi-megaphone', label: 'Announcements' },
-            { key: 'profile', icon: 'bi-person-circle',  label: 'My Profile' },
-          ].map(item => (
-            <button key={item.key} onClick={() => { setTab(item.key); setSidebarOpen(false) }}
-              className={`nav-item w-full text-left ${tab === item.key ? 'active' : ''}`}>
-              <i className={`bi ${item.icon} text-base`} />
-              <span className="flex-1 text-sm">{item.label}</span>
-              {item.badge > 0 && (
-                <span className="w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          ))}
-        </nav>
-
-        {/* ── Collapse toggle ── */}
-        <div className="hidden md:flex justify-center px-3 py-3 border-t border-white/10 flex-shrink-0">
-          <button onClick={toggleSidebarCollapsed}
-            className="w-9 h-9 flex items-center justify-center rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors"
-            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-            <i className={`bi ${sidebarCollapsed ? 'bi-chevron-double-right' : 'bi-chevron-double-left'} text-sm`} />
-          </button>
-        </div>
-      </aside>
-
-
-      {/* ── MAIN ─────────────────────────────────────────────── */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-
-        {/* Mobile top bar */}
-        <div className="md:hidden flex items-center justify-between px-4 py-3 border-b border-slate-200 flex-shrink-0 sticky top-0 z-40 glass-effect">
-          <button onClick={() => setSidebarOpen(true)} className="p-1.5 -ml-1 text-slate-600 hover:text-green-800 transition-colors">
-            <i className="bi bi-list text-2xl" />
-          </button>
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 bg-green-800 rounded-full flex items-center justify-center overflow-hidden">
-              <img src="/philfida-logo.png" alt="" className="w-5 h-5 object-contain" onError={e => e.target.style.display='none'} />
-            </div>
-            <span className="text-green-900 font-bold text-sm">Task Management System</span>
-          </div>
-          <NotificationBell />
-        </div>
-
-        <main className="flex-1 overflow-y-auto flex flex-col md:pb-0 pb-16">
-
-          {/* ── MONITOR TAB ── */}
-          {tab === 'monitor' && (
-            <div className="flex flex-col h-full">
-
-              {/* ── TOP BAR: Page title + Dispatch button ── */}
-              <div className="flex items-center justify-between px-4 md:px-6 lg:px-8 py-4 border-b border-slate-200 bg-white flex-shrink-0 gap-2 min-w-0">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <h1 className="mb-0 text-lg sm:text-xl font-bold tracking-tight leading-snug text-slate-900">
-                    Task Monitor
-                  </h1>
-                  <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{filteredTasks.length} of {activeTasks.length}</span>
-                </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  <button
-                    onClick={() => { setDrawerOpen(true); personnelPanelRef.current?.close(); }}
-                    className="btn-primary-gradient flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs text-white shadow-lg shadow-green-900/30 hover:shadow-green-900/40 hover:-translate-y-0.5 active:scale-95 transition-all duration-200 whitespace-nowrap group"
-                  >
-                    <i className="bi bi-plus-circle-fill text-base group-hover:rotate-90 transition-transform duration-300" />
-                    <span>Dispatch Task</span>
-                  </button>
-                </div>
-              </div>
-
+        {tab === 'monitor' && (
+          <div className="work-page">
+            <TaskHeading title="Task monitor" onDispatch={() => { setDrawerOpen(true); personnelPanelRef.current?.close() }}>
               <PersonnelStatusPanel ref={personnelPanelRef} users={nonDirectors} />
-              <UpcomingAvailabilityPanel schedules={globalData.availabilitySchedules || []} />
+            </TaskHeading>
+            <TaskBrowser {...taskProps} tasks={activeTasks} units={units} search={filterSearch} setSearch={setFilterSearch} />
+          </div>
+        )}
 
-              {/* ── FILTER BAR ── */}
-              <div className="px-4 md:px-8 py-3 bg-slate-50/50 border-b border-slate-200 flex flex-wrap items-center gap-3">
-                <div className="relative flex-1 min-w-[200px] max-w-sm group">
-                  <i className="bi bi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-green-600 transition-colors" />
-                  <input
-                    className="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-2 text-sm focus:ring-2 focus:ring-green-500/20 focus:border-green-500 transition-all shadow-sm"
-                    placeholder="Search task or personnel..."
-                    value={filterSearch}
-                    onChange={e => setFilterSearch(e.target.value)}
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <select className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-green-500/20 focus:border-green-500 transition-all shadow-sm cursor-pointer" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
-                    <option value="All">All Status</option>
-                    <option value="Assigned">Assigned</option>
-                    <option value="Received">Received</option>
-                    <option value="Completed">Completed</option>
-                  </select>
-                  <select className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-green-500/20 focus:border-green-500 transition-all shadow-sm cursor-pointer" value={filterUnit} onChange={e => setFilterUnit(e.target.value)}>
-                    <option value="All">All Units</option>
-                    {units.map(u => <option key={u}>{u}</option>)}
-                  </select>
-                  {(filterUnit !== 'All' || filterStatus !== 'All' || filterSearch) && (
-                    <button onClick={() => { setFilterUnit('All'); setFilterStatus('All'); setFilterSearch('') }}
-                      className="p-2 text-slate-400 hover:text-red-500 transition-colors" title="Clear Filters">
-                      <i className="bi bi-x-circle-fill text-lg" />
-                    </button>
-                  )}
-                </div>
+        {tab === 'archive' && (
+          <div className="work-page">
+            <TaskHeading title="Archive" />
+            <div className="archive-filter">
+              <div className="task-search">
+                <label>
+                  <i className="bi bi-search" aria-hidden="true" />
+                  <input type="search" aria-label="Search archive" placeholder="Search archive" value={archiveSearch}
+                    onChange={e => setArchiveSearch(e.target.value)} />
+                </label>
               </div>
-
-              {/* ── TASK TABLE ── */}
-              <div className="flex-1 overflow-auto px-4 md:px-6 lg:px-8 pt-4 pb-0 space-y-4">
-                {/* My Dispatched Tasks Section */}
-                <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-                  <div className="px-4 py-3 border-b border-slate-100 bg-white">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-semibold text-slate-800 text-sm">My Dispatched Tasks</h3>
-                      <span className="ml-auto text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">{finalDirectorDispatchedTasks.length}</span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start p-4 md:p-6 lg:p-8">
-                    {finalDirectorDispatchedTasks.length === 0 ? (
-                      <div className="col-span-full text-center py-12 text-slate-400">
-                        <i className={`bi ${filterSearch || filterStatus !== 'All' || filterUnit !== 'All' ? 'bi-search' : 'bi-person-badge'} text-2xl block mb-2 opacity-30`} />
-                        <p className="text-sm">{(filterSearch || filterStatus !== 'All' || filterUnit !== 'All') ? 'No search results found.' : 'No tasks dispatched by you yet'}</p>
-                      </div>
-                    ) : finalDirectorDispatchedTasks.map((t, idx) => {
-                      const emp = globalData.users.find(u => String(u.ID) === String(t.EmployeeID))
-                      const unit = emp?.Unit || emp?.Office || '—'
-                      const unreadChat = getUnreadCommentCount(globalData.comments || [], t.TaskID, session?.Name || '')
-                      return (
-                        <MobileTaskCard
-                          key={t.TaskID}
-                          task={t}
-                          unit={unit}
-                          idx={idx + 1}
-                          comments={globalData.comments}
-                          session={session}
-                          unreadChat={unreadChat}
-                          employee={emp}
-                          onEdit={() => setEditTask(t)}
-                          onChat={() => setChat({ taskId: t.TaskID, taskTitle: t.Title })}
-                          onArchive={() => handleArchive(t.TaskID, true)}
-                          onOpenFile={(url, name) => setLightboxFile({ url, name })}
-                        />
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Unit Head Assigned Tasks Section */}
-                <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-                  <div className="px-4 py-3 border-b border-slate-100 bg-white">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-semibold text-slate-800 text-sm">Unit Head Assigned Tasks</h3>
-                      <span className="ml-auto text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">{unitHeadDispatchedTasks.length}</span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start p-4 md:p-6 lg:p-8">
-                    {unitHeadDispatchedTasks.length === 0 ? (
-                      <div className="col-span-full text-center py-12 text-slate-400">
-                        <i className={`bi ${filterSearch || filterStatus !== 'All' || filterUnit !== 'All' ? 'bi-search' : 'bi-person-check'} text-2xl block mb-2 opacity-30`} />
-                        <p className="text-sm">{(filterSearch || filterStatus !== 'All' || filterUnit !== 'All') ? 'No search results found.' : 'No tasks assigned by unit heads'}</p>
-                      </div>
-                    ) : unitHeadDispatchedTasks.map((t, idx) => {
-                      const emp = globalData.users.find(u => String(u.ID) === String(t.EmployeeID))
-                      const unit = emp?.Unit || emp?.Office || '—'
-                      const unreadChat = getUnreadCommentCount(globalData.comments || [], t.TaskID, session?.Name || '')
-                      return (
-                        <MobileTaskCard
-                          key={t.TaskID}
-                          task={t}
-                          unit={unit}
-                          idx={idx + 1}
-                          comments={globalData.comments}
-                          session={session}
-                          unreadChat={unreadChat}
-                          employee={emp}
-                          onEdit={() => setEditTask(t)}
-                          onChat={() => setChat({ taskId: t.TaskID, taskTitle: t.Title })}
-                          onArchive={() => handleArchive(t.TaskID, true)}
-                          onOpenFile={(url, name) => setLightboxFile({ url, name })}
-                        />
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Empty state when no tasks at all */}
-                {activeTasks.length === 0 && (
-                  <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-                    <div className="text-center py-16 text-slate-400">
-                      <i className="bi bi-clipboard-x text-3xl block mb-2 opacity-30" />
-                      <p className="text-sm">No active tasks yet</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-            </div>
-          )}
-
-          {/* ── ARCHIVE TAB ── */}
-          {tab === 'archive' && (
-            <div className="flex flex-col h-full">
-              {/* Header */}
-              <div className="flex flex-col gap-3 px-4 md:px-6 lg:px-8 py-4 border-b border-slate-200 bg-white flex-shrink-0 min-w-0">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <h1 className="mb-0 text-lg sm:text-xl font-bold tracking-tight leading-snug text-slate-900">
-                      Archive Repository
-                    </h1>
-                    <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{archivedTasks.length}</span>
-                  </div>
-                  
-                  {/* Archive Search */}
-                  <div className="relative w-full sm:max-w-[240px] search-container">
-                    <i className="bi bi-search absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] sm:text-xs search-icon" />
-                    <input
-                      className="input pl-8 sm:pl-10 pr-2.5 sm:pr-3 py-1.5 sm:py-2 text-[10px] sm:text-xs search-input w-full"
-                      placeholder="Search archive..."
-                      value={archiveSearch}
-                      onChange={e => setArchiveSearch(e.target.value)}
-                    />
-                    {archiveSearch && (
-                      <button 
-                        onClick={() => setArchiveSearch('')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
-                      >
-                        <i className="bi bi-x-circle-fill text-[10px] sm:text-xs" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-                
-                {/* Select All Row */}
-                {archivedTasks.length > 0 && (
-                  <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
-                    <label className="flex items-center gap-2 cursor-pointer group">
-                      <input
-                        type="checkbox"
-                        checked={archivedTasks.length > 0 && archivedTasks.every(t => selected.includes(t.TaskID))}
-                        onChange={() => toggleSelectAll(archivedTasks.map(t => t.TaskID))}
-                        className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                      />
-                      <span className="text-xs font-medium text-slate-600 group-hover:text-slate-800 transition-colors">
-                        Select All ({archivedTasks.length})
-                      </span>
-                    </label>
-                  </div>
-                )}
-              </div>
+               {!!archivedTasks.length && (
+                <label>
+                  <input type="checkbox" checked={archivedTasks.every(t => selected.includes(t.TaskID))}
+                    onChange={() => toggleSelectAll(archivedTasks.map(t => t.TaskID))} />
+                  Select all
+                </label>
+              )}
               {selected.length > 0 && (
-                <div className="px-4 md:px-6 lg:px-8 py-2 border-b border-slate-200 bg-white flex-shrink-0">
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={handleBulkRestore}
-                        disabled={!!bulkLoading}
-                        className="btn-primary-gradient flex-1 text-xs px-3 py-2 rounded-lg font-semibold text-white border-0"
-                      >
-                        {bulkLoading === 'restore' ? <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin inline-block" /> : <><i className="bi bi-arrow-up-circle" /> Restore</>}
-                      </button>
-                      <button
-                        onClick={() => setDeleteConfirm(true)}
-                        disabled={!!bulkLoading}
-                        className="btn-danger-gradient flex-1 text-xs px-3 py-2 rounded-lg font-semibold text-white border-0"
-                      >
-                        <i className="bi bi-trash3" /> Delete
-                      </button>
-                      <button
-                        onClick={() => setSelected([])}
-                        className="text-xs px-3 py-2 rounded-lg font-semibold text-slate-500 hover:text-slate-700 hover:bg-slate-100 border-0 bg-transparent"
-                      >
-                        <i className="bi bi-x-lg" />
-                      </button>
-                    </div>
-                    <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-green-700 bg-green-50/80 px-3 py-1 rounded-full border border-green-200/60 mx-auto w-fit">
-                      <i className="bi bi-check-square-fill text-green-600" />
-                      {selected.length} task{selected.length > 1 ? 's' : ''} selected
-                    </div>
-                  </div>
+                <div className="archive-actions">
+                  <span>{selected.length} selected</span>
+                  <button onClick={handleBulkRestore} disabled={!!bulkLoading}>Restore</button>
+                  <button className="danger" onClick={() => setDeleteConfirm(true)} disabled={!!bulkLoading}>Delete</button>
+                  <button aria-label="Clear selection" onClick={() => setSelected([])}><i className="bi bi-x-lg" /></button>
                 </div>
               )}
-
-              {/* Task Cards */}
-              <div className="flex-1 overflow-auto px-4 md:px-6 lg:px-8 pt-4 pb-0">
-                <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm max-w-full mb-4">
-                  {/* Archive Cards View - Consistent responsive grid (900px breakpoint) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start p-4 md:p-6 lg:p-8">
-                    {archivedTasks.length === 0 ? (
-                      <div className="col-span-full text-center py-16 text-slate-400">
-                        <i className={`bi ${archiveSearch ? 'bi-search' : 'bi-archive'} text-3xl block mb-2 opacity-30`} />
-                        {archiveSearch ? 'No archived tasks match your search.' : 'No archived tasks yet.'}
-                      </div>
-                    ) : archivedTasks.map(t => {
-                      const emp = globalData.users.find(u => String(u.ID) === String(t.EmployeeID))
-                      const unit = emp?.Unit || emp?.Office || '---'
-                      const unreadChat = getUnreadCommentCount(globalData.comments || [], t.TaskID, session?.Name || '')
-                      return (
-                        <MobileArchiveCard
-                          key={t.TaskID}
-                          task={t}
-                          unit={unit}
-                          selected={selected.includes(t.TaskID)}
-                          onSelect={() => toggleSelect(t.TaskID)}
-                          comments={globalData.comments}
-                          session={session}
-                          history={globalData.history.filter(h => String(h.TaskID) === String(t.TaskID))}
-                          unreadChat={unreadChat}
-                          employee={emp}
-                          onEdit={() => setEditTask(t)}
-                          onChat={() => setChat({ taskId: t.TaskID, taskTitle: t.Title })}
-                          onArchive={() => handleArchive(t.TaskID, false)}
-                          onDelete={async () => { await deleteTask(t.TaskID); await sync() }}
-                          onOpenFile={(url, name) => setLightboxFile({ url, name })}
-                        />
-                      )
-                    })}
-                  </div>
-                </div>
-              </div>
             </div>
-          )}
+            <TaskList {...taskProps} title="Archived tasks" tasks={archivedTasks}
+              empty={archiveSearch ? 'No archived tasks match your search.' : 'No archived tasks yet.'}
+              selected={selected} onSelect={toggleSelect} onDelete={async id => { await deleteTask(id); await sync() }} />
+          </div>
+        )}
 
-          {/* ── USERS TAB ── */}
-          {/* ── CALENDAR TAB ── */}
           {tab === 'calendar' && (
             <PersonalCalendarTab
               tasks={myCalendarTasks}
@@ -606,7 +211,7 @@ export default function DirectorPage() {
               {/* Header */}
               <div className="flex items-center justify-between px-4 md:px-6 lg:px-8 py-4 border-b border-slate-200 bg-white flex-shrink-0">
                 <div className="min-w-0">
-                  <h1 className="mb-0 text-lg sm:text-xl font-bold tracking-tight leading-snug text-slate-900">User Management</h1>
+                  <h1 className="mb-0 text-lg sm:text-xl font-bold tracking-tight leading-snug text-slate-900">User management</h1>
                 </div>
               </div>
               {/* Content */}
@@ -625,22 +230,19 @@ export default function DirectorPage() {
             <UserProfileTab presence={presence} setPresence={setPresence} />
           )}
 
-        </main>
-
-        {/* FOOTER */}
-      </div>{/* end flex-1 flex flex-col */}
+        </Workspace>
 
       {/* ── DISPATCH DRAWER (slide-in from right) ── */}
       {drawerOpen && (
         <>
           <div id="drawer-backdrop" className="fixed inset-0 bg-black/40 z-40 backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />
-          <div id="drawer-content" className="fixed right-0 top-0 h-full w-full max-w-md bg-white z-50 flex flex-col shadow-2xl"
+          <DialogSurface aria-label="Dispatch task" onDismiss={() => setDrawerOpen(false)} id="drawer-content" className="task-drawer fixed right-0 top-0 h-full w-full bg-white z-50 flex flex-col shadow-2xl"
             style={{ animation: 'slideRight 0.25s ease' }}>
             <style>{`@keyframes slideRight { from { transform: translateX(100%) } to { transform: translateX(0) } }`}</style>
             {/* Drawer header */}
             <div className="flex items-center gap-3 px-5 py-4 flex-shrink-0 header-gradient">
               <div className="w-9 h-9 bg-white/15 rounded-lg flex items-center justify-center flex-shrink-0">
-                <i className="bi bi-send-fill text-white text-base" aria-hidden="true" />
+                <i className="bi bi-send text-white text-base" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="mb-0 text-white font-semibold text-[15px] leading-tight tracking-tight">Dispatch new task</p>
@@ -666,41 +268,16 @@ export default function DirectorPage() {
                 onCloseDrawer={() => setDrawerOpen(false)}
               />
             </div>
-          </div>
+          </DialogSurface>
         </>
       )}
-
-      {/* ── MOBILE BOTTOM NAV ── */}
-      <nav className="md:hidden fixed bottom-0 left-0 w-full bg-white border-t border-slate-200 flex z-30 shadow-lg mobile-nav-safe">
-        {[
-          { key: 'monitor', icon: 'bi-speedometer2', label: 'Monitor' },
-          { key: 'archive', icon: 'bi-archive',       label: 'Archive' },
-          { key: 'calendar', icon: 'bi-calendar3',    label: 'Calendar' },
-          { key: 'users',   icon: 'bi-people-fill',   label: 'Users', badge: pendingUsers },
-          { key: 'announcements', icon: 'bi-megaphone', label: 'News' },
-        ].map(item => (
-          <button key={item.key} onClick={() => setTab(item.key)}
-            className={`flex-1 flex flex-col items-center gap-1 py-3 text-[10px] font-semibold transition-colors relative ${tab === item.key ? 'text-green-800' : 'text-slate-400'}`}>
-            <i className={`bi ${item.icon} text-xl`} />
-            {item.label}
-            {item.badge > 0 && (
-              <span className="absolute top-2 right-1/4 w-4 h-4 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
-                {item.badge}
-              </span>
-            )}
-          </button>
-        ))}
-      </nav>
 
       {/* ── MODALS ── */}
       {chat        && <ChatModal      taskId={chat.taskId} taskTitle={chat.taskTitle} onClose={() => setChat(null)} onSync={sync} />}
       {editTask    && <EditTaskModal  task={editTask}      onClose={() => setEditTask(null)} onSync={sync} />}
       {lightboxFile && <Lightbox      file={lightboxFile}  onClose={() => setLightboxFile(null)} />}
-      
+
       {/* Global Print Preview Modal */}
-
-
-
 
       <DispatchAvailabilityConfirm
         dispatchConfirm={dispatchConfirm}
@@ -711,14 +288,14 @@ export default function DirectorPage() {
 
       {deleteConfirm && createPortal(
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+          <DialogSurface aria-label="Confirm deletion" onDismiss={() => setDeleteConfirm(false)} className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
             <div className="bg-red-600 px-5 py-4 flex items-center gap-3">
               <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
                 <i className="bi bi-trash3-fill text-white text-lg" />
               </div>
               <div>
                 <p className="text-white font-bold text-sm">Permanent Deletion</p>
-                <p className="text-red-200 text-xs mt-0.5">This cannot be undone</p>
+                <p className="text-white text-xs mt-0.5">This cannot be undone</p>
               </div>
             </div>
             <div className="p-5">
@@ -728,9 +305,9 @@ export default function DirectorPage() {
               <p className="text-red-600 text-xs font-semibold mb-5">⚠ This action cannot be reversed.</p>
               <div className="flex gap-3">
                 <button onClick={() => setDeleteConfirm(false)} className="btn-secondary flex-1 py-2.5">Cancel</button>
-                <button 
-                  onClick={handleBulkDelete} 
-                  disabled={bulkLoading === 'delete'} 
+                <button
+                  onClick={handleBulkDelete}
+                  disabled={bulkLoading === 'delete'}
                   className="flex-1 py-2.5 rounded-lg font-semibold text-white border-0 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   {bulkLoading === 'delete'
@@ -739,7 +316,7 @@ export default function DirectorPage() {
                 </button>
               </div>
             </div>
-          </div>
+          </DialogSurface>
         </div>,
         document.body
       )}
@@ -760,513 +337,6 @@ export default function DirectorPage() {
             <i className="bi bi-x-lg text-xs" />
           </button>
         </div>
-      )}
-    </div>
-  )
-}
-
-// ── MobileTaskCard ────────────────────────────────────────────────────────────────
-function MobileTaskCard({ task: t, unit, idx, comments, session, unreadChat, employee, onEdit, onChat, onArchive, onOpenFile }) {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const btnRef = useRef()
-
-  // Get status initial and color based on employee status
-  const normalizedStatus = normalizeStatus(employee?.Status)
-  const statusConfig = STATUS_CFG[normalizedStatus] || STATUS_CFG['Available']
-  const statusInitial = normalizedStatus === 'Available' ? 'A' : normalizedStatus === 'Official Travel' ? 'T' : 'L'
-
-  return (
-    <div className="bg-white border border-slate-200 rounded-lg shadow-sm flex flex-col h-full overflow-hidden transition-shadow hover:shadow-md">
-      {/* ── SECTION 1: Personnel & Actions Header ── */}
-      <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-slate-100 border-l-[3px] border-l-green-600">
-        <div className="flex items-center justify-between gap-2 sm:gap-3">
-          {/* Personnel Name - Emphasized with green bg for active tasks */}
-          <div className="min-w-0 flex-1 flex items-center gap-1.5 sm:gap-2">
-            <div className="min-w-0 flex-1">
-              <span className="font-bold text-green-900 text-[13px] sm:text-[15px] leading-tight truncate block">{t.EmployeeName}</span>
-              <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium mt-0.5">{unit}</p>
-            </div>
-            <div className="relative group flex-shrink-0">
-              <span className={`w-4 h-4 rounded flex items-center justify-center text-[10px] font-bold text-white/80 ${statusConfig.dot}`}>
-                {statusInitial}
-              </span>
-              <div className="absolute right-0 top-full mt-2 px-2.5 py-1.5 bg-slate-800 text-white text-[10px] sm:text-[11px] font-medium rounded-lg shadow-xl whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-20 min-w-max">
-                {normalizedStatus}
-                <div className="absolute right-2 -top-1.5 border-4 border-transparent border-b-slate-800"></div>
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {/* Comments indicator */}
-            {unreadChat > 0 && (
-              <button
-                onClick={onChat}
-                className="flex items-center gap-1.5 px-2 py-1 bg-red-50 border border-red-100 rounded-full text-red-600 hover:bg-red-100 transition-colors"
-              >
-                <i className="bi bi-chat-dots-fill text-[12px]" />
-                <span className="text-[11px] font-bold">{unreadChat > 9 ? '9+' : unreadChat}</span>
-              </button>
-            )}
-            <button ref={btnRef} onClick={() => setMenuOpen(!menuOpen)}
-              className="btn-ghost p-1.5 text-slate-400 hover:text-slate-700 relative">
-              <i className="bi bi-three-dots-vertical" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ── SECTION 2: Task Details ── */}
-      <div className="px-3 sm:px-4 py-3 sm:py-4 border-b border-slate-100 bg-white">
-        <p className="mb-0 font-semibold text-slate-800 text-sm sm:text-base leading-snug">
-          {t.Title.replace(/^\[\s*[^\]]+\s*\]\s*/, '').trim() || t.Title}
-        </p>
-        {/* Doc number + category on one meta line — the stacked badge + pill said the same thing in three rows. */}
-        {(t.DocumentNo || /^\[\s*[^\]]+\s*\]/.test(t.Title) || t.Category) && (
-          <p className="m-0 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-500">
-            {(t.DocumentNo || /^\[\s*[^\]]+\s*\]/.test(t.Title)) && (
-              <span className="font-semibold text-slate-600">
-                #{t.DocumentNo || t.Title.match(/^\[\s*([^\]]+)\s*\]/)?.[1] || '—'}
-              </span>
-            )}
-            {(t.DocumentNo || /^\[\s*[^\]]+\s*\]/.test(t.Title)) && t.Category && <span aria-hidden="true">·</span>}
-            {t.Category && <span>{t.Category}</span>}
-          </p>
-        )}
-      </div>
-
-      {/* ── SECTION 3: File & Meta ── */}
-      {t.FileLink && (
-        <div className="px-3 sm:px-4 py-1.5 sm:py-2 bg-slate-50/30 border-b border-slate-100 flex flex-wrap gap-2">
-          {t.FileLink.split('|').filter(Boolean).map((url, idx) => {
-            const name = decodeURIComponent(url.split('?')[0].split('/').pop())
-            return (
-              <button key={idx} onClick={() => onOpenFile(url, name)}
-                className="text-[10px] sm:text-[11px] font-medium text-green-700 hover:text-green-800 flex items-center gap-1 sm:gap-1.5 py-1 bg-green-50 px-2 rounded border border-green-100 truncate max-w-[200px]">
-                <i className="bi bi-paperclip flex-shrink-0" /> <span className="truncate">{name}</span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      {/* ── SECTION 4: Status Grid ── */}
-      <div className="grid grid-cols-3 gap-0 divide-x divide-slate-100">
-        <div className="px-2 sm:px-3 py-2 sm:py-3 text-center">
-          <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5 sm:mb-1">Status</p>
-          <span className={getStatusBadgeClass(t.Status)}>{t.Status}</span>
-        </div>
-        <div className="px-2 sm:px-3 py-2 sm:py-3 text-center">
-          <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5 sm:mb-1">Priority</p>
-          {t.Priority ? <span className={getPriorityClass(t.Priority)}>{t.Priority}</span> : <span className="text-[10px] sm:text-xs text-slate-300">—</span>}
-        </div>
-        <div className="px-2 sm:px-3 py-2 sm:py-3 text-center">
-          <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5 sm:mb-1">Deadline</p>
-          {t.Deadline
-            ? <p className="text-[10px] sm:text-xs text-red-500 font-semibold">{new Date(t.Deadline).toLocaleDateString()}</p>
-            : <p className="text-[10px] sm:text-xs text-slate-300">—</p>}
-        </div>
-      </div>
-
-      {/* ── SECTION 5: Timeline ── */}
-      <div className="px-3 sm:px-4 py-1.5 sm:py-2 bg-slate-50/30">
-        <StatusTimes task={t} />
-      </div>
-
-      {/* ── SECTION 6: Progress ── */}
-      {t.Deadline && t.Status !== 'Completed' && (
-        <div className="px-3 sm:px-4 pb-2.5 sm:pb-3 pt-0.5 sm:pt-1">
-          <DeadlineProgress task={t} />
-        </div>
-      )}
-
-      {/* Action Menu Dropdown */}
-      <PortalDropdown anchorRef={btnRef} open={menuOpen} onClose={() => setMenuOpen(false)}>
-        <button onClick={() => { onEdit(); setMenuOpen(false) }}
-          className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 text-left text-slate-700">
-          <i className="bi bi-pencil text-green-700" /> Edit Task
-        </button>
-        <button onClick={() => { onChat(); setMenuOpen(false) }}
-          className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 text-left text-slate-700">
-          <i className="bi bi-chat-dots text-green-700" /> Open Chat
-          {unreadChat > 0 && (
-            <span className="ml-auto w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-              {unreadChat > 9 ? '9+' : unreadChat}
-            </span>
-          )}
-        </button>
-        <button onClick={() => { onArchive(); setMenuOpen(false) }}
-          className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 text-left text-slate-500">
-          <i className="bi bi-archive text-slate-400" /> Archive
-        </button>
-      </PortalDropdown>
-    </div>
-  )
-}
-
-// ── MobileArchiveCard ────────────────────────────────────────────────────────────────
-function MobileArchiveCard({ task: t, unit, selected, onSelect, comments, session, history, unreadChat, employee, onEdit, onChat, onArchive, onDelete, onOpenFile }) {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const btnRef = useRef()
-
-  // Get status initial and color based on employee status
-  const normalizedStatus = normalizeStatus(employee?.Status)
-  const statusConfig = STATUS_CFG[normalizedStatus] || STATUS_CFG['Available']
-  const statusInitial = normalizedStatus === 'Available' ? 'A' : normalizedStatus === 'Official Travel' ? 'T' : 'L'
-
-  return (
-    <div className={`bg-white border border-slate-200 rounded-lg shadow-sm flex flex-col h-full overflow-hidden hover:shadow-md transition-shadow ${selected ? 'bg-red-50/60 border-red-200' : ''}`}>
-      {/* ── SECTION 1: Checkbox, Personnel & Actions ── */}
-      <div className={`px-3 sm:px-4 py-2 sm:py-3 border-b border-red-100 ${selected ? 'bg-red-50/50' : 'bg-red-50/70'}`}>
-        <div className="flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-            <input
-              type="checkbox"
-              checked={!!selected}
-              onChange={onSelect}
-              className="w-4 h-4 rounded border-slate-300 accent-green-700 cursor-pointer flex-shrink-0"
-            />
-            {/* Personnel Name - Emphasized with red bg for archived */}
-            <div className="min-w-0 flex-1 flex items-center gap-1.5 sm:gap-2">
-              <div className="min-w-0 flex-1">
-                <span className="font-bold text-red-900 text-[13px] sm:text-[15px] leading-tight truncate block">{t.EmployeeName}</span>
-                <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium mt-0.5">{unit}</p>
-              </div>
-              <div className="relative group flex-shrink-0">
-                <span className={`w-4 h-4 rounded flex items-center justify-center text-[10px] font-bold text-white/80 ${statusConfig.dot}`}>
-                  {statusInitial}
-                </span>
-                <div className="absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 bg-slate-800 text-white text-[10px] font-medium rounded shadow-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-10">
-                  {normalizedStatus}
-                  <div className="absolute right-full top-1/2 -translate-y-1/2 -mr-0.5 border-4 border-transparent border-r-slate-800"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {/* Comments indicator */}
-            {unreadChat > 0 && (
-              <button
-                onClick={onChat}
-                className="flex items-center gap-1.5 px-2 py-1 bg-red-50 border border-red-100 rounded-full text-red-600 hover:bg-red-100 transition-colors"
-              >
-                <i className="bi bi-chat-dots-fill text-[12px]" />
-                <span className="text-[11px] font-bold">{unreadChat > 9 ? '9+' : unreadChat}</span>
-              </button>
-            )}
-            <button ref={btnRef} onClick={() => setMenuOpen(!menuOpen)}
-              className="btn-ghost p-1.5 text-slate-400 hover:text-slate-700 relative">
-              <i className="bi bi-three-dots-vertical" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ── SECTION 2: Task Details ── */}
-      <div className="px-3 sm:px-4 py-3 sm:py-4 border-b border-slate-100 bg-white">
-        <p className="mb-0 font-semibold text-slate-800 text-sm sm:text-base leading-snug">
-          {t.Title.replace(/^\[\s*[^\]]+\s*\]\s*/, '').trim() || t.Title}
-        </p>
-        {/* Doc number + category on one meta line — the stacked badge + pill said the same thing in three rows. */}
-        {(t.DocumentNo || /^\[\s*[^\]]+\s*\]/.test(t.Title) || t.Category) && (
-          <p className="m-0 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-500">
-            {(t.DocumentNo || /^\[\s*[^\]]+\s*\]/.test(t.Title)) && (
-              <span className="font-semibold text-slate-600">
-                #{t.DocumentNo || t.Title.match(/^\[\s*([^\]]+)\s*\]/)?.[1] || '—'}
-              </span>
-            )}
-            {(t.DocumentNo || /^\[\s*[^\]]+\s*\]/.test(t.Title)) && t.Category && <span aria-hidden="true">·</span>}
-            {t.Category && <span>{t.Category}</span>}
-          </p>
-        )}
-      </div>
-
-      {/* ── SECTION 3: File & Meta ── */}
-      {t.FileLink && (
-        <div className="px-3 sm:px-4 py-1.5 sm:py-2 bg-slate-50/30 border-b border-slate-100 flex flex-wrap gap-2">
-          {t.FileLink.split('|').filter(Boolean).map((url, idx) => {
-            const name = decodeURIComponent(url.split('?')[0].split('/').pop())
-            return (
-              <button key={idx} onClick={() => onOpenFile(url, name)}
-                className="text-[10px] sm:text-[11px] font-medium text-green-700 hover:text-green-800 flex items-center gap-1 sm:gap-1.5 py-1 bg-green-50 px-2 rounded border border-green-100 truncate max-w-[200px]">
-                <i className="bi bi-paperclip flex-shrink-0" /> <span className="truncate">{name}</span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      {/* ── SECTION 4: Status Grid ── */}
-      <div className="grid grid-cols-3 gap-0 divide-x divide-slate-100">
-        <div className="px-2 sm:px-3 py-2 sm:py-3 text-center">
-          <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5 sm:mb-1">Status</p>
-          <span className={getStatusBadgeClass(t.Status)}>{t.Status}</span>
-        </div>
-        <div className="px-2 sm:px-3 py-2 sm:py-3 text-center">
-          <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5 sm:mb-1">Priority</p>
-          {t.Priority ? <span className={getPriorityClass(t.Priority)}>{t.Priority}</span> : <span className="text-[10px] sm:text-xs text-slate-300">—</span>}
-        </div>
-        <div className="px-2 sm:px-3 py-2 sm:py-3 text-center">
-          <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5 sm:mb-1">Completed</p>
-          {t.CompletedDate
-            ? <p className="text-[10px] sm:text-xs text-emerald-600 font-semibold">{new Date(t.CompletedDate).toLocaleDateString()}</p>
-            : <p className="text-[10px] sm:text-xs text-slate-300">—</p>}
-        </div>
-      </div>
-
-      {/* ── SECTION 5: Timeline ── */}
-      <div className="px-3 sm:px-4 py-1.5 sm:py-2 bg-slate-50/30">
-        <StatusTimes task={t} />
-      </div>
-
-      {/* ── SECTION 6: Progress ── */}
-      {t.Deadline && t.Status !== 'Completed' && (
-        <div className="px-3 sm:px-4 pb-2.5 sm:pb-3 pt-0.5 sm:pt-1">
-          <DeadlineProgress task={t} />
-        </div>
-      )}
-
-      {/* Action Menu Dropdown */}
-      <PortalDropdown anchorRef={btnRef} open={menuOpen} onClose={() => setMenuOpen(false)}>
-        <button onClick={() => { onEdit(); setMenuOpen(false) }}
-          className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 text-left text-slate-700">
-          <i className="bi bi-pencil text-green-700" /> Edit Task
-        </button>
-        <button onClick={() => { onChat(); setMenuOpen(false) }}
-          className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 text-left text-slate-700">
-          <i className="bi bi-chat-dots text-green-700" /> Open Chat
-          {unreadChat > 0 && (
-            <span className="ml-auto w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-              {unreadChat > 9 ? '9+' : unreadChat}
-            </span>
-          )}
-        </button>
-        <div className="border-t border-slate-100" />
-        <button onClick={() => { onArchive(); setMenuOpen(false) }}
-          className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 text-left text-slate-500">
-          <i className="bi bi-arrow-up-circle text-slate-400" /> Restore
-        </button>
-        <div className="border-t border-slate-100" />
-        <button onClick={() => { onDelete(); setMenuOpen(false) }}
-          className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-red-50 text-left text-red-600">
-          <i className="bi bi-trash3 text-red-500" /> Delete Permanently
-        </button>
-      </PortalDropdown>
-    </div>
-  )
-}
-
-// ── StatusTimes — shows assigned/accepted/completed timestamps below the badge ──
-function StatusTimes({ task: t }) {
-  function fmtDT(iso) {
-    if (!iso) return null
-    const d = new Date(iso)
-    const gmt8Date = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Manila' }))
-    return {
-      date: gmt8Date.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }),
-      time: gmt8Date.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }),
-    }
-  }
-  const assigned  = fmtDT(t.CreatedAt)
-  const received  = fmtDT(t.ReceivedAt)
-  const completed = fmtDT(t.CompletedAt)
-
-  return (
-    <div className="mt-1.5 space-y-0.5">
-      {assigned && (
-        <div className="flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0" />
-          <span className="text-[10px] text-slate-400 leading-none">
-            <span className="font-semibold text-amber-700">Dispatched</span>
-            {' '}{assigned.date} <span className="text-slate-300">{assigned.time}</span>
-          </span>
-        </div>
-      )}
-      {received && (
-        <div className="flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-blue-400 flex-shrink-0" />
-          <span className="text-[10px] text-slate-400 leading-none">
-            <span className="font-semibold text-blue-700">Accepted</span>
-            {' '}{received.date} <span className="text-slate-300">{received.time}</span>
-          </span>
-        </div>
-      )}
-      {completed && (
-        <div className="flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
-          <span className="text-[10px] text-slate-400 leading-none">
-            <span className="font-semibold text-emerald-700">Completed</span>
-            {' '}{completed.date} <span className="text-slate-300">{completed.time}</span>
-          </span>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ── Portal Dropdown ────────────────────────────────────────────────────────────
-function PortalDropdown({ anchorRef, open, onClose, children }) {
-  const [pos, setPos] = useState({ top: 0, left: 0 })
-
-  useEffect(() => {
-    if (!open || !anchorRef.current) return
-    const rect = anchorRef.current.getBoundingClientRect()
-    setPos({ top: rect.bottom + window.scrollY + 4, left: rect.right + window.scrollX })
-  }, [open, anchorRef])
-
-  if (!open) return null
-  return createPortal(
-    <>
-      <div className="fixed inset-0 z-modal-backdrop" onClick={onClose} />
-      <div className="fixed z-modal bg-white border border-slate-200 rounded-xl shadow-2xl text-sm overflow-hidden"
-        style={{ top: pos.top, right: Math.max(8, window.innerWidth - pos.left), minWidth: '160px', maxWidth: 'calc(100vw - 16px)' }}>
-        {children}
-      </div>
-    </>,
-    document.body
-  )
-}
-
-// ── TaskRow ────────────────────────────────────────────────────────────────────
-function TaskRow({ task: t, unit, idx, isArchived, comments, session, history = [], selected, onSelect, onEdit, onChat, onArchive, onDelete, onOpenFile }) {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const btnRef = useRef()
-  const unreadChat = getUnreadCommentCount(comments || [], t.TaskID, session?.Name || '')
-
-  return (
-    <>
-      <tr className={`${selected ? (isArchived ? 'bg-red-50/60' : 'bg-green-50') : ''} group`}>
-      {/* Checkbox (archive only) */}
-      {onSelect !== undefined ? (
-        <td className="px-4 py-3">
-          <input type="checkbox" checked={!!selected} onChange={onSelect}
-            className="w-4 h-4 rounded border-slate-300 accent-green-700 cursor-pointer" />
-        </td>
-      ) : null}
-
-      {/* Personnel + task */}
-      <td className="py-3 px-4">
-        <div className="space-y-2">
-          {/* Personnel Name - Emphasized with green badge (active) or red badge (archived) */}
-          <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 border ${isArchived ? 'bg-red-50 border-red-100' : 'bg-green-50 border-green-100'}`}>
-            <i className={`bi bi-person-fill text-xs ${isArchived ? 'text-red-600' : 'text-green-700'}`} />
-            <span className={`font-bold text-sm leading-none ${isArchived ? 'text-red-900' : 'text-green-900'}`}>{t.EmployeeName}</span>
-          </span>
-          <p className="mb-0 font-semibold text-slate-800 text-sm truncate max-w-[220px]">
-            {t.Title.replace(/^\[\s*[^\]]+\s*\]\s*/, '').trim() || t.Title}
-          </p>
-          {/* Doc number, category and files share one meta row instead of three stacked ones. */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-medium text-slate-500">
-            {(t.DocumentNo || /^\[\s*[^\]]+\s*\]/.test(t.Title)) && (
-              <span className="font-semibold text-slate-600">
-                #{t.DocumentNo || t.Title.match(/^\[\s*([^\]]+)\s*\]/)?.[1] || '—'}
-              </span>
-            )}
-            {t.Category && (
-              <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
-                {t.Category}
-              </span>
-            )}
-            {t.FileLink && (
-              <div className="flex flex-wrap gap-1">
-                {t.FileLink.split('|').filter(Boolean).map((url, idx) => {
-                  const name = decodeURIComponent(url.split('?')[0].split('/').pop())
-                  return (
-                    <button key={idx} onClick={() => onOpenFile(url, name)}
-                      className="text-[10px] font-medium text-slate-400 hover:text-green-700 flex items-center gap-1 transition-colors max-w-[150px] truncate">
-                      <i className="bi bi-paperclip flex-shrink-0" /> <span className="truncate">{name}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      </td>
-
-      {/* Unit — only active table */}
-      {unit !== undefined && (
-        <td className="px-4">
-          <p className="text-xs text-slate-500 max-w-[140px] truncate leading-snug">{unit}</p>
-        </td>
-      )}
-
-      {/* Status + timestamps */}
-      <td className="px-4">
-        <span className={getStatusBadgeClass(t.Status)}>{t.Status}</span>
-        <StatusTimes task={t} />
-      </td>
-
-      {/* Priority */}
-      <td className="px-4">
-        {t.Priority && <span className={getPriorityClass(t.Priority)}>{t.Priority}</span>}
-      </td>
-
-      {/* Deadline — active table only */}
-      {unit !== undefined && (
-        <td className="px-4">
-          {t.Deadline
-            ? <p className="text-xs text-red-500 font-semibold whitespace-nowrap">{new Date(t.Deadline).toLocaleDateString()}</p>
-            : <p className="text-xs text-slate-300">—</p>}
-        </td>
-      )}
-
-      {/* Actions */}
-      <td className="px-4 text-right">
-        <div className="flex items-center justify-end gap-1">
-          {/* Comments button - standalone */}
-          {unreadChat > 0 && (
-            <button
-              onClick={onChat}
-              className="flex items-center gap-1 px-2 py-1 bg-red-50 border border-red-100 rounded-full text-red-600 hover:bg-red-100 transition-colors"
-            >
-              <i className="bi bi-chat-dots-fill text-[11px]" />
-              <span className="text-[10px] font-bold">{unreadChat > 9 ? '9+' : unreadChat}</span>
-            </button>
-          )}
-          <button ref={btnRef} onClick={() => setMenuOpen(!menuOpen)}
-            className="btn-ghost px-2 py-1 text-slate-400 hover:text-slate-700 relative opacity-60 group-hover:opacity-100 transition-opacity">
-            <i className="bi bi-three-dots-vertical" />
-          </button>
-        </div>
-        <PortalDropdown anchorRef={btnRef} open={menuOpen} onClose={() => setMenuOpen(false)}>
-          <button onClick={() => { onEdit(); setMenuOpen(false) }}
-            className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 text-left text-slate-700">
-            <i className="bi bi-pencil text-green-700" /> Edit Task
-          </button>
-          <button onClick={() => { onChat(); setMenuOpen(false) }}
-            className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 text-left text-slate-700">
-            <i className="bi bi-chat-dots text-green-700" /> Open Chat
-            {unreadChat > 0 && (
-              <span className="ml-auto w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                {unreadChat > 9 ? '9+' : unreadChat}
-              </span>
-            )}
-          </button>
-          <div className="border-t border-slate-100" />
-          <button onClick={() => { onArchive(); setMenuOpen(false) }}
-            className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 text-left text-slate-500">
-            <i className={`bi ${isArchived ? 'bi-arrow-up-circle' : 'bi-archive'} text-slate-400`} />
-            {isArchived ? 'Restore' : 'Archive'}
-          </button>
-          {isArchived && onDelete && (
-            <>
-              <div className="border-t border-slate-100" />
-              <button onClick={() => { onDelete(); setMenuOpen(false) }}
-                className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-red-50 text-left text-red-600">
-                <i className="bi bi-trash3 text-red-500" /> Delete Permanently
-              </button>
-            </>
-          )}
-        </PortalDropdown>
-      </td>
-    </tr>
-      {/* Progress bar row */}
-      {!isArchived && t.Deadline && t.Status !== 'Completed' && (
-        <tr>
-          <td colSpan={onSelect !== undefined ? "7" : "6"} className="px-4 py-2">
-            <DeadlineProgress task={t} />
-          </td>
-        </tr>
       )}
     </>
   )

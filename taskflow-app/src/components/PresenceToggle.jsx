@@ -1,3 +1,4 @@
+import DialogSurface from './DialogSurface'
 import { useState, useEffect, useRef, lazy, Suspense} from 'react'
 import { createPortal } from 'react-dom'
 const LocationPicker = lazy(() => import('./LocationPicker'))
@@ -25,7 +26,7 @@ const OPTIONS = [
   {
     value:    'Available',
     label:    'Available',
-    active:   'bg-emerald-600 text-white border-emerald-700 shadow-sm',
+    active:   'bg-emerald-700 text-white border-emerald-700 shadow-sm',
     inactive: 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50 hover:border-emerald-300',
     dot:      'bg-emerald-400',
   },
@@ -39,7 +40,7 @@ const OPTIONS = [
   {
     value:    'On Leave',
     label:    'Schedule Leave',
-    active:   'bg-red-500 text-white border-red-600 shadow-sm',
+    active:   'bg-red-700 text-white border-red-600 shadow-sm',
     inactive: 'bg-white text-slate-600 border-slate-200 hover:bg-red-50 hover:border-red-300',
     dot:      'bg-red-400',
   },
@@ -65,7 +66,7 @@ function ChangeConfirmModal({ current, target, onConfirm, onCancel }) {
   return createPortal(
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-300"
       onClick={e => e.target === e.currentTarget && onCancel()}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-300">
+      <DialogSurface aria-label="Change availability" onDismiss={onCancel} className="availability-dialog bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-300">
         <div className="px-6 py-5 flex items-center gap-4"
           style={{ background: 'linear-gradient(135deg, #014d2a, #016837)' }}>
           <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0 border border-white/10">
@@ -99,7 +100,7 @@ function ChangeConfirmModal({ current, target, onConfirm, onCancel }) {
               style={{ background: 'linear-gradient(135deg, #016837, #027a42)' }}>Confirm</button>
           </div>
         </div>
-      </div>
+      </DialogSurface>
     </div>,
     document.body
   )
@@ -140,14 +141,14 @@ function TravelModal({ onConfirm, onCancel }) {
       <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[9998] animate-in fade-in duration-300" />
       <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-300 overflow-y-auto"
         onClick={e => e.target === e.currentTarget && onCancel()}>
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-300 my-4">
+        <DialogSurface aria-label="Schedule travel" onDismiss={onCancel} className="availability-dialog bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-300 my-4">
           <div className="flex items-center gap-3 px-6 py-4 rounded-t-2xl bg-blue-700">
             <div className="w-9 h-9 bg-white/15 rounded-lg flex items-center justify-center flex-shrink-0">
               <i className="bi bi-airplane-fill text-white text-base" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="mb-0 text-white font-semibold text-[15px] leading-tight tracking-tight">Schedule Travel</p>
-              <p className="mb-0 mt-0.5 text-blue-100/80 text-[11px] font-medium leading-tight">Plan ahead — activates automatically</p>
+              <p className="mb-0 mt-0.5 text-white text-xs font-medium leading-tight">Your status will update automatically.</p>
             </div>
             <button
               type="button"
@@ -161,10 +162,10 @@ function TravelModal({ onConfirm, onCancel }) {
         <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[70vh] overflow-y-auto custom-scrollbar">
           {error && <div className="flex items-center gap-2 bg-red-50 border border-red-100 text-red-600 text-[11px] rounded-xl px-4 py-3 font-bold animate-in fade-in duration-200"><i className="bi bi-exclamation-circle-fill" />{error}</div>}
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Event / Activity Name</label>
-            <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
-              placeholder="e.g. Regional Fiber Industry Summit"
-              value={eventName} onChange={e => setEventName(e.target.value)} autoFocus />
+            <label htmlFor="presence-event" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Event / Activity Name</label>
+            <input id="presence-event" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
+              placeholder="Activity name"
+              value={eventName} onChange={e => setEventName(e.target.value)} />
           </div>
           <Suspense fallback={
             <div className="space-y-1.5">
@@ -188,25 +189,25 @@ function TravelModal({ onConfirm, onCancel }) {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Date Start</label>
-              <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
+              <label htmlFor="presence-start-date" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Start date</label>
+              <input id="presence-start-date" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
                 type="date" min={today} value={dateStart} onChange={e => setDateStart(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Time Start</label>
-              <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
+              <label htmlFor="presence-start-time" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Start time</label>
+              <input id="presence-start-time" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
                 type="time" value={timeStart} onChange={e => setTimeStart(e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Date End</label>
-              <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
+              <label htmlFor="presence-end-date" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">End date</label>
+              <input id="presence-end-date" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
                 type="date" min={dateStart || today} value={dateEnd} onChange={e => setDateEnd(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Time End</label>
-              <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
+              <label htmlFor="presence-end-time" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">End time</label>
+              <input id="presence-end-time" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
                 type="time" value={timeEnd} onChange={e => setTimeEnd(e.target.value)} />
             </div>
           </div>
@@ -241,7 +242,7 @@ function TravelModal({ onConfirm, onCancel }) {
             </button>
           </div>
         </form>
-      </div>
+      </DialogSurface>
     </div>
     </>,
     document.body
@@ -283,14 +284,14 @@ function LeaveModal({ onConfirm, onCancel }) {
       <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[9998] animate-in fade-in duration-300" />
       <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-300 overflow-y-auto"
         onClick={e => e.target === e.currentTarget && onCancel()}>
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-300 my-4">
+        <DialogSurface aria-label="Schedule leave" onDismiss={onCancel} className="availability-dialog bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-300 my-4">
           <div className="flex items-center gap-3 px-6 py-4 rounded-t-2xl bg-red-700">
             <div className="w-9 h-9 bg-white/15 rounded-lg flex items-center justify-center flex-shrink-0">
               <i className="bi bi-calendar-x-fill text-white text-base" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="mb-0 text-white font-semibold text-[15px] leading-tight tracking-tight">Schedule Leave</p>
-              <p className="mb-0 mt-0.5 text-red-100/80 text-[11px] font-medium leading-tight">Plan ahead — activates automatically</p>
+              <p className="mb-0 mt-0.5 text-white text-xs font-medium leading-tight">Your status will update automatically.</p>
             </div>
             <button
               type="button"
@@ -309,7 +310,7 @@ function LeaveModal({ onConfirm, onCancel }) {
               {LEAVE_TYPES.map(type => {
                 const active = leaveType === type
                 return (
-                  <button key={type} type="button" onClick={() => setLeaveType(type)}
+                  <button key={type} aria-pressed={active} type="button" onClick={() => setLeaveType(type)}
                     className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-[10px] font-black uppercase text-left transition-all duration-200 active:scale-95
                       ${active ? 'bg-red-600 text-white border-red-700 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-red-50 hover:border-red-200'}`}>
                     <div className={`w-3.5 h-3.5 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-colors duration-200
@@ -323,8 +324,8 @@ function LeaveModal({ onConfirm, onCancel }) {
             </div>
           </div>
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Reason</label>
-            <textarea className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-medium resize-none"
+            <label htmlFor="presence-reason" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Reason</label>
+            <textarea id="presence-reason" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-medium resize-none"
               rows={2} placeholder="Brief reason for leave..."
               value={reason} onChange={e => setReason(e.target.value)} />
           </div>
@@ -336,25 +337,25 @@ function LeaveModal({ onConfirm, onCancel }) {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Date Start</label>
-              <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-medium"
+              <label htmlFor="presence-start-date" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Start date</label>
+              <input id="presence-start-date" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-medium"
                 type="date" min={today} value={dateStart} onChange={e => setDateStart(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Time Start</label>
-              <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-medium"
+              <label htmlFor="presence-start-time" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Start time</label>
+              <input id="presence-start-time" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-medium"
                 type="time" value={timeStart} onChange={e => setTimeStart(e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Date End</label>
-              <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-medium"
+              <label htmlFor="presence-end-date" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">End date</label>
+              <input id="presence-end-date" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-medium"
                 type="date" min={dateStart || today} value={dateEnd} onChange={e => setDateEnd(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Time End</label>
-              <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-medium"
+              <label htmlFor="presence-end-time" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">End time</label>
+              <input id="presence-end-time" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-medium"
                 type="time" value={timeEnd} onChange={e => setTimeEnd(e.target.value)} />
             </div>
           </div>
@@ -389,7 +390,7 @@ function LeaveModal({ onConfirm, onCancel }) {
             </button>
           </div>
         </form>
-      </div>
+      </DialogSurface>
     </div>
     </>,
     document.body
@@ -720,7 +721,7 @@ export default function PresenceToggle({ value, userId, onChange, onSync, size =
     <div>
       <div className={`
         ${size === 'large'
-          ? 'grid grid-cols-1 sm:grid-cols-3 gap-3 w-full'
+          ? 'grid grid-cols-1 gap-2 w-full'
           : 'flex items-center gap-1.5 p-1 bg-white border border-slate-200 rounded-xl shadow-sm flex-shrink-0'}
       `}>
         {OPTIONS.map(opt => {
@@ -741,7 +742,7 @@ export default function PresenceToggle({ value, userId, onChange, onSync, size =
               ) : (
                 <span className={`${size === 'large' ? 'w-2.5 h-2.5' : 'w-2 h-2'} rounded-full flex-shrink-0 ${isActive ? 'bg-white' : opt.dot}`} />
               )}
-              <span className={size === 'large' ? 'uppercase tracking-wide' : ''}>{opt.label}</span>
+              <span>{opt.label}</span>
               {isActive && !loading && <i className={`bi bi-check2 ml-0.5 ${size === 'large' ? 'text-base' : 'text-[10px]'}`} />}
             </button>
           )

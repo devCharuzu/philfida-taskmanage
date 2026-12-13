@@ -334,11 +334,11 @@ export default function UserProfileTab({ presence, setPresence }) {
   const roleTheme = { roleText: ROLE_TEXT[session?.Role] || 'text-emerald-700' }
 
   return (
-    <div className="flex flex-col h-full bg-slate-50/30">
+    <div className="profile-view flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center justify-between px-4 md:px-6 lg:px-8 py-4 border-b border-slate-200 bg-white flex-shrink-0 gap-2 min-w-0">
         <div className="min-w-0">
-          <h1 className="mb-0 text-lg sm:text-xl font-bold tracking-tight leading-snug text-slate-900">My Profile</h1>
+          <h1 className="mb-0 text-lg sm:text-xl font-bold tracking-tight leading-snug text-slate-900">My profile</h1>
         </div>
       </div>
 
@@ -346,7 +346,7 @@ export default function UserProfileTab({ presence, setPresence }) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-7xl mx-auto">
 
           {/* Left Column: Status & Actions */}
-          <div className="lg:col-span-5 xl:col-span-4 space-y-6 order-2 lg:order-1">
+          <div className="lg:col-span-5 xl:col-span-4 space-y-6 order-1">
 
             {/* Identity card */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -370,7 +370,7 @@ export default function UserProfileTab({ presence, setPresence }) {
             {/* Availability Section */}
             <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
               <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50">
-                <h3 className="mb-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">My Availability</h3>
+                <h3 className="mb-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">My availability</h3>
               </div>
               <div className="p-5 space-y-5">
                 <PresenceToggle value={presence} userId={session?.ID} onChange={setPresence} size="large" />
@@ -480,7 +480,7 @@ export default function UserProfileTab({ presence, setPresence }) {
             {/* Account Actions Section */}
             <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
               <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50">
-                <h3 className="mb-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">System Controls</h3>
+                <h3 className="mb-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">Account</h3>
               </div>
 
               <div className="p-5 space-y-2">
@@ -502,7 +502,7 @@ export default function UserProfileTab({ presence, setPresence }) {
                   <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-red-500/10 text-red-600 transition-colors group-hover:bg-red-500/20">
                     <i className="bi bi-box-arrow-right text-base" aria-hidden="true" />
                   </div>
-                  <span className="flex-1 text-left text-sm font-semibold text-red-700">Sign Out Account</span>
+                  <span className="flex-1 text-left text-sm font-semibold text-red-700">Sign out</span>
                   <i className="bi bi-chevron-right text-xs text-red-300 transition-colors group-hover:text-red-500" aria-hidden="true" />
                 </button>
               </div>
@@ -510,11 +510,11 @@ export default function UserProfileTab({ presence, setPresence }) {
 
           </div>
 
-          {/* Right Column: Personal Details */}
-          <div className="lg:col-span-7 xl:col-span-8 space-y-6 order-1 lg:order-2">
+          {/* Right Column: Personal details */}
+          <div className="lg:col-span-7 xl:col-span-8 space-y-6 order-2">
             <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
               <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50">
-                <h3 className="mb-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">Personal Details</h3>
+                <h3 className="mb-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">Personal details</h3>
               </div>
 
               <div className="p-6 md:p-8">
@@ -534,7 +534,7 @@ export default function UserProfileTab({ presence, setPresence }) {
                 <form onSubmit={handleSubmit} className="space-y-8">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                      <label htmlFor="pf-name" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Full Name</label>
+                      <label htmlFor="pf-name" className="block text-sm font-medium text-slate-700 ml-1">Full Name</label>
                       <input
                         className="w-full bg-slate-50/30 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 outline-none transition-all shadow-sm placeholder:text-slate-300 text-slate-800 font-medium"
                         id="pf-name"
@@ -546,7 +546,7 @@ export default function UserProfileTab({ presence, setPresence }) {
                     </div>
 
                     <div className="space-y-2">
-                      <label htmlFor="pf-email" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Email Address</label>
+                      <label htmlFor="pf-email" className="block text-sm font-medium text-slate-700 ml-1">Email Address</label>
                       <input
                         type="email"
                         className="w-full bg-slate-50/30 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 outline-none transition-all shadow-sm placeholder:text-slate-300 text-slate-800 font-medium"
@@ -558,7 +558,7 @@ export default function UserProfileTab({ presence, setPresence }) {
                     </div>
 
                     <div className="space-y-2">
-                      <label htmlFor="pf-unit" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Unit / Office</label>
+                      <label htmlFor="pf-unit" className="block text-sm font-medium text-slate-700 ml-1">Unit / Office</label>
                       <div className="relative">
                         <select
                            className="w-full bg-slate-50/30 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 outline-none transition-all shadow-sm text-slate-800 font-medium appearance-none disabled:opacity-60 disabled:bg-slate-100/50"
@@ -577,12 +577,12 @@ export default function UserProfileTab({ presence, setPresence }) {
                         </div>
                       </div>
                       {session?.Role !== 'Director' && (
-                        <p className="text-[10px] text-slate-400 mt-1.5 font-medium italic">Unit/Office assignments are managed strictly by the Director.</p>
+                        <p className="text-[10px] text-slate-400 mt-1.5 font-medium italic">Your Director manages unit and office assignments.</p>
                       )}
                     </div>
 
                     <div className="space-y-2">
-                      <label htmlFor="pf-designation" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Designation / Position</label>
+                      <label htmlFor="pf-designation" className="block text-sm font-medium text-slate-700 ml-1">Designation / Position</label>
                       <input
                         className="w-full bg-slate-50/30 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 outline-none transition-all shadow-sm placeholder:text-slate-300 text-slate-800 font-medium"
                         id="pf-designation"
@@ -601,7 +601,7 @@ export default function UserProfileTab({ presence, setPresence }) {
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                          <label htmlFor="pf-password" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">New Password</label>
+                          <label htmlFor="pf-password" className="block text-sm font-medium text-slate-700 ml-1">New Password</label>
                           <div className="relative">
                             <input
                               type={showPassword ? 'text' : 'password'}
@@ -621,7 +621,7 @@ export default function UserProfileTab({ presence, setPresence }) {
                           </div>
                         </div>
                         <div className="space-y-2">
-                          <label htmlFor="pf-confirm" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Confirm Password</label>
+                          <label htmlFor="pf-confirm" className="block text-sm font-medium text-slate-700 ml-1">Confirm Password</label>
                           <div className="relative">
                             <input
                               type={showPassword ? 'text' : 'password'}
@@ -646,7 +646,7 @@ export default function UserProfileTab({ presence, setPresence }) {
                     <div className="pt-4">
                       <div className="flex items-center gap-3 text-xs text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3.5">
                         <i className="bi bi-google text-blue-500" />
-                        <p className="font-medium italic">Google-managed account. Password changes are disabled.</p>
+                        <p className="font-medium italic">Your Google account manages your password.</p>
                       </div>
                     </div>
                   )}
@@ -665,7 +665,7 @@ export default function UserProfileTab({ presence, setPresence }) {
                       ) : (
                         <>
                           <i className="bi bi-save2" />
-                          <span>Update Profile</span>
+                          <span>Save changes</span>
                         </>
                       )}
                     </button>

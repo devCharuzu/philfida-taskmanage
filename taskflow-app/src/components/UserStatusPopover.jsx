@@ -112,21 +112,13 @@ export default function UserStatusPopover({
     return () => document.removeEventListener('mousedown', onDocMouseDown)
   }, [pinned])
 
-  if (!isSpecial) {
-    return (
-      <div ref={anchorRef} title={title} className={chipClassName}>
-        {name}
-      </div>
-    )
-  }
-
   const heading =
-    status.startsWith('Official Travel') ? '✈ Official Travel' : '📅 On Leave'
+    status?.startsWith('Official Travel') ? 'Official Travel' : 'On Leave'
   
   // Detect attached file pattern [TO:path]
-  const fileMatch = status.match(/\[TO:(.*?)\]/)
+  const fileMatch = status?.match(/\[TO:(.*?)\]/)
   const rawFileUrl = fileMatch ? fileMatch[1] : null
-  const cleanStatus = stripStatusMarkers(status)
+  const cleanStatus = stripStatusMarkers(status || '')
   const detail = cleanStatus.split(' — ')?.[1] || cleanStatus
 
   const [signedUrl, setSignedUrl] = useState('')
@@ -141,9 +133,17 @@ export default function UserStatusPopover({
     }
   }, [open, rawFileUrl, signedUrl, loadingUrl])
 
+  if (!isSpecial) {
+    return (
+      <div ref={anchorRef} title={title} className={chipClassName}>
+        {name}
+      </div>
+    )
+  }
+
   return (
     <>
-      <div
+      <button type="button" aria-expanded={open} onKeyDown={e => { if (e.key === 'Escape') { setHovered(false); setPinned(false) } }}
         ref={anchorRef}
         title={title}
         className={chipClassName}
@@ -155,7 +155,7 @@ export default function UserStatusPopover({
         onClick={() => setPinned(v => !v)}
       >
         {name}
-      </div>
+      </button>
 
       {open &&
         createPortal(
@@ -177,7 +177,7 @@ export default function UserStatusPopover({
             </p>
             
             {(() => {
-              const cleanStr = stripStatusMarkers(status)
+              const cleanStr = stripStatusMarkers(status || '')
               let structured = null
 
               if (cleanStr.startsWith('Official Travel — ')) {

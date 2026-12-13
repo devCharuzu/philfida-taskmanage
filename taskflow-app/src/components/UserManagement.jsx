@@ -5,7 +5,6 @@ import {
   updateUserAccountStatus,
   updateUserRole,
   deleteUser,
-  getAllUsers,
   UNITS,
   OFFICES,
   hasSupabaseAuthSession,
@@ -14,18 +13,8 @@ import { withErrorHandling, validateForm, ERROR_MESSAGES } from '../lib/errorHan
 import UserStatusPopover from './UserStatusPopover'
 import DirectorPasswordModal from './DirectorPasswordModal'
 
-const ROLE_COLORS = {
-  Director:    'bg-purple-100 text-purple-700 border-purple-200',
-  'Unit Head': 'bg-blue-100 text-blue-700 border-blue-200',
-  Employee:    'bg-green-100 text-green-700 border-green-200',
-  Records:     'bg-slate-100 text-slate-700 border-slate-200',
-}
-
-const STATUS_COLORS = {
-  Active:      'bg-green-100 text-green-700',
-  Pending:     'bg-amber-100 text-amber-700',
-  Deactivated: 'bg-red-100 text-red-700',
-}
+import DialogSurface from './DialogSurface'
+import { EmptyState } from './TaskList'
 
 export default function UserManagement({ users, onSync }) {
   const session = useStore(s => s.session)
@@ -51,7 +40,12 @@ export default function UserManagement({ users, onSync }) {
   const [editError, setEditError] = useState('')
   const [actionLoading, setActionLoading] = useState(false)
 
-  const filteredUsers = filter === 'All' ? users : users.filter(u => u.AccountStatus === filter)
+  const [search, setSearch] = useState('')
+  const query = search.trim().toLowerCase()
+  const filteredUsers = users.filter(u =>
+    (filter === 'All' || u.AccountStatus === filter) &&
+    (!query || [u.Name, u.ID, u.Email, u.Unit, u.Office, u.Role].some(value => String(value || '').toLowerCase().includes(query)))
+  )
   const pendingCount   = users.filter(u => u.AccountStatus === 'Pending').length
 
   const ACTION_CONFIG = {
@@ -170,88 +164,26 @@ export default function UserManagement({ users, onSync }) {
     }
   }
 
-  const Spinner = () => <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin inline-block" />
-
-  // ── UserCard ────────────────────────────────────────────────────────
   function UserCard({ user: u, loading, onApprove, onDeactivate, onReactivate, onEdit, onDelete }) {
     const [menuOpen, setMenuOpen] = useState(false)
     const btnRef = useRef()
 
-    const getStatusStyle = (status) => {
-      switch (status) {
-        case 'Active': return 'bg-emerald-50 border-emerald-100 text-emerald-800'
-        case 'Pending': return 'bg-amber-50 border-amber-100 text-amber-800'
-        case 'Deactivated': return 'bg-rose-50 border-rose-100 text-rose-800'
-        default: return 'bg-slate-50 border-slate-100 text-slate-700'
-      }
-    }
-
-    const getRoleIcon = (role) => {
-      switch (role) {
-        case 'Director': return 'bi-briefcase-fill'
-        case 'Unit Head': return 'bi-person-badge-fill'
-        default: return 'bi-person-fill'
-      }
-    }
-
     return (
-      <div className="bg-white border border-slate-200 rounded-lg shadow-sm flex flex-col h-full overflow-hidden hover:shadow-md transition-shadow">
-        {/* ── SECTION 1: User Header ── */}
-        <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-slate-100 border-l-[3px] border-l-blue-600">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1 overflow-hidden">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <i className={`bi ${getRoleIcon(u.Role)} text-blue-600 text-sm flex-shrink-0`} />
-                <UserStatusPopover
-                  name={u.Name}
-                  status={u.Status}
-                  popoverMaxW={280}
-                  chipClassName="font-bold text-slate-900 text-sm sm:text-base leading-tight truncate cursor-pointer hover:text-blue-700 transition-colors"
-                />
-              </div>
-              <div className="flex items-center gap-1.5 sm:gap-2 mt-2 min-w-0">
-                <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 bg-slate-100 px-1.5 sm:px-2 py-0.5 rounded flex-shrink-0">ID: {u.ID}</span>
-                <span className="text-[10px] sm:text-[11px] text-slate-400 truncate min-w-0">{u.Unit || u.Office || 'Unassigned Unit'}</span>
-              </div>
-            </div>
-            <button ref={btnRef} onClick={() => setMenuOpen(!menuOpen)}
-              className="btn-ghost p-1.5 text-slate-400 hover:text-slate-700 relative flex-shrink-0 -mr-1">
-              <i className="bi bi-three-dots-vertical text-lg" />
-            </button>
+      <div className="person-card">
+        <div className="person-identity">
+          <span className="desk-initials" aria-hidden="true">{u.Name?.trim().split(/\s+/).slice(0,2).map(word => word[0]).join('')}</span>
+          <div>
+            <UserStatusPopover name={u.Name} status={u.Status} popoverMaxW={280} chipClassName="person-name" />
+            <small>{u.Email || 'No email'}</small>
           </div>
         </div>
-
-        {/* ── SECTION 2: Role & Status with Dividers ── */}
-        <div className="grid grid-cols-2 gap-0 divide-x divide-slate-100 min-w-0">
-          <div className="px-2 sm:px-4 py-3.5 text-center min-w-0">
-            <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-2">Role</p>
-            <span className={`inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2 sm:px-3 py-1.5 rounded-full border truncate max-w-full ${ROLE_COLORS[u.Role] || 'bg-slate-100 text-slate-600'}`}>
-              <i className={`bi ${getRoleIcon(u.Role)} flex-shrink-0`} />
-              <span className="truncate">{u.Role}</span>
-            </span>
-          </div>
-          <div className="px-2 sm:px-4 py-3.5 text-center min-w-0">
-            <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-2">Status</p>
-            <span className={`inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2 sm:px-3 py-1.5 rounded-full border truncate max-w-full ${getStatusStyle(u.AccountStatus)}`}>
-              <i className={`bi bi-circle-fill text-[6px] flex-shrink-0 ${u.AccountStatus === 'Active' ? 'text-emerald-500' : u.AccountStatus === 'Pending' ? 'text-amber-500' : 'text-rose-500'}`} />
-              <span className="truncate">{u.AccountStatus || 'Active'}</span>
-            </span>
-          </div>
-        </div>
-
-        {/* ── SECTION 3: Footer Info ── */}
-        <div className="px-3 sm:px-4 py-2 bg-slate-50/50 border-t border-slate-100">
-          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400 min-w-0">
-            <span className="flex items-center gap-1 min-w-0 truncate">
-              <i className="bi bi-envelope text-slate-300 flex-shrink-0" />
-              <span className="truncate">{u.Email || 'No email'}</span>
-            </span>
-            <span className="flex items-center gap-1 flex-shrink-0">
-              <i className="bi bi-shield-check text-slate-300" />
-              <span className="hidden sm:inline">{u.Role}</span>
-            </span>
-          </div>
-        </div>
+        <div className="person-unit">{u.Unit || u.Office || 'Unassigned'}<small>ID {u.ID}</small></div>
+        <div className="person-role">{u.Role === 'Employee' ? 'Unit Personnel' : u.Role}</div>
+        <div className="person-status" data-status={u.AccountStatus}>{u.AccountStatus || 'Active'}</div>
+        <button aria-label={'Actions for ' + u.Name} aria-expanded={menuOpen} ref={btnRef} onClick={() => setMenuOpen(!menuOpen)}
+          className="task-icon">
+          <i className="bi bi-three-dots" aria-hidden="true" />
+        </button>
 
         {/* Action Menu Dropdown */}
         <PortalDropdown anchorRef={btnRef} open={menuOpen} onClose={() => setMenuOpen(false)}>
@@ -300,7 +232,7 @@ export default function UserManagement({ users, onSync }) {
         const viewportHeight = window.innerHeight
         const viewportWidth = window.innerWidth
         const dropdownHeight = 200
-        const dropdownWidth = 200
+        const dropdownWidth = 212
 
         let left = rect.left + rect.width / 2 - dropdownWidth / 2
         let top = rect.bottom + 4
@@ -309,7 +241,8 @@ export default function UserManagement({ users, onSync }) {
         if (left + dropdownWidth > viewportWidth - 8) left = viewportWidth - dropdownWidth - 8
         if (top + dropdownHeight > viewportHeight - 8) top = rect.top - dropdownHeight - 4
 
-        setPos({ top, left })
+        setPos({ top: Math.max(8,top), left })
+        dropdownRef.current?.querySelector("button")?.focus({ preventScroll:true })
       }
     }, [open, anchorRef])
 
@@ -330,7 +263,10 @@ export default function UserManagement({ users, onSync }) {
     useEffect(() => {
       if (!open) return
       function handleKey(e) {
-        if (e.key === 'Escape') onClose()
+        if (e.key === 'Escape' || e.key === 'Tab' && !dropdownRef.current?.contains(e.target)) {
+          onClose()
+          anchorRef.current?.focus()
+        }
       }
       document.addEventListener('keydown', handleKey)
       return () => document.removeEventListener('keydown', handleKey)
@@ -341,7 +277,7 @@ export default function UserManagement({ users, onSync }) {
     return createPortal(
       <div
         ref={dropdownRef}
-        className="fixed bg-white border border-slate-200 rounded-lg shadow-xl z-50 py-1 min-w-[180px] max-w-[220px]"
+        className="fixed bg-white border border-slate-200 rounded-lg shadow-xl z-50 py-1 w-[212px] max-h-[calc(100dvh-16px)] overflow-y-auto"
         style={{ top: `${pos.top}px`, left: `${pos.left}px` }}
         onClick={e => e.stopPropagation()}
       >
@@ -354,31 +290,33 @@ export default function UserManagement({ users, onSync }) {
   return (
     <div className="space-y-6 w-full">
 
-      {/* Filter tabs - premium segmented control style */}
-      <div className="flex flex-wrap items-center gap-2 bg-slate-100/50 p-1.5 rounded-2xl w-fit">
+      <div className="people-filters">
         {['Pending', 'Active', 'Deactivated', 'All'].map(f => (
-          <button key={f} onClick={() => setFilter(f)}
+          <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200
               ${filter === f 
                 ? 'bg-white text-green-800 shadow-sm ring-1 ring-black/5' 
                 : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'}`}>
             {f}
             {f === 'Pending' && pendingCount > 0 && (
-              <span className="ml-1.5 bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">{pendingCount}</span>
+              <span className="ml-1.5 bg-green-800 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">{pendingCount}</span>
             )}
           </button>
         ))}
+        <div className="task-search">
+          <label><i className="bi bi-search" aria-hidden="true" />
+            <input type="search" aria-label="Search users" placeholder="Search users" value={search} onChange={e => setSearch(e.target.value)} />
+          </label>
+        </div>
       </div>
 
-      {/* User Cards - All Screen Sizes */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm w-full">
-        {/* Cards Grid View - Responsive for desktop (900px breakpoint) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-start p-4 md:p-6 lg:p-8">
+      <div className="users-sheet">
+        {filteredUsers.length > 0 && <div className="person-card people-head" aria-hidden="true">
+          <span>Name</span><span>Unit or office</span><span>Role</span><span>Status</span><span />
+        </div>}
+        <div className="user-grid">
           {filteredUsers.length === 0 ? (
-            <div className="col-span-full text-center py-16 text-slate-400">
-              <i className="bi bi-people text-3xl block mb-2 opacity-30" />
-              No users in this category.
-            </div>
+            <EmptyState icon="people">{query ? 'No matching users.' : 'No users in this category.'}</EmptyState>
           ) : filteredUsers.map(u => (
             <UserCard
               key={u.ID}
@@ -398,7 +336,7 @@ export default function UserManagement({ users, onSync }) {
       {editUser && createPortal(
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
           onClick={e => e.target === e.currentTarget && setEditUser(null)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+          <DialogSurface aria-label="Edit user" onDismiss={() => setEditUser(null)} className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
             {/* Header — the action is the title, the person is the subject beneath it.
                 Previously both were crammed into one line as "Edit User — <name>",
                 which left the name competing with the action and truncating badly. */}
@@ -408,7 +346,7 @@ export default function UserManagement({ users, onSync }) {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="mb-0 text-white font-semibold text-[15px] leading-tight tracking-tight">Edit user</p>
-                <p className="mb-0 mt-0.5 truncate text-green-100/80 text-[11px] font-medium leading-tight">{editUser.Name}</p>
+                <p className="mb-0 mt-0.5 truncate text-white text-xs font-medium leading-tight">{editUser.Name}</p>
               </div>
               <button
                 type="button"
@@ -478,7 +416,7 @@ export default function UserManagement({ users, onSync }) {
                   : 'Save changes'}
               </button>
             </div>
-          </div>
+          </DialogSurface>
         </div>,
         document.body
       )}
@@ -511,7 +449,7 @@ export default function UserManagement({ users, onSync }) {
       {deleteTarget && createPortal(
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
           onClick={e => e.target === e.currentTarget && setDeleteTarget(null)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+          <DialogSurface aria-label="Delete account" onDismiss={() => setDeleteTarget(null)} className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
 
             {/* Header — same metrics as the other standardised modals, in the
                 destructive colour. It had no close control at all before. */}
@@ -521,7 +459,7 @@ export default function UserManagement({ users, onSync }) {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="mb-0 text-white font-semibold text-[15px] leading-tight tracking-tight">Delete account</p>
-                <p className="mb-0 mt-0.5 text-red-100/80 text-[11px] font-medium leading-tight">This cannot be undone</p>
+                <p className="mb-0 mt-0.5 text-white text-xs font-medium leading-tight">This cannot be undone</p>
               </div>
               <button
                 type="button"
@@ -565,7 +503,6 @@ export default function UserManagement({ users, onSync }) {
                       value={dirPassword}
                       onChange={e => { setDirPassword(e.target.value); setDeleteError('') }}
                       onKeyDown={e => e.key === 'Enter' && handleConfirmDelete()}
-                      autoFocus
                     />
                     <button type="button" onClick={() => setShowPass(!showPass)}
                       aria-label={showPass ? 'Hide password' : 'Show password'}
@@ -603,7 +540,7 @@ export default function UserManagement({ users, onSync }) {
                   : 'Delete account'}
               </button>
             </div>
-          </div>
+          </DialogSurface>
         </div>,
         document.body
       )}

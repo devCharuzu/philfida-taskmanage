@@ -1,3 +1,5 @@
+import DialogSurface from './DialogSurface'
+import { Availability } from './TaskList'
 import { useState, useEffect, forwardRef, useImperativeHandle } from 'react'
 import { createPortal } from 'react-dom'
 import { normalizeStatus } from './PresenceToggle'
@@ -52,50 +54,24 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
 
   return (
     <>
-      {/* ── PERSONNEL STATUS BAR ── */}
-      <div className="px-4 md:px-8 py-2.5 border-b border-slate-200 bg-white flex-shrink-0 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 overflow-x-auto no-scrollbar py-0.5">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-100 whitespace-nowrap">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0"></span>
-            <span className="text-[11px] font-bold uppercase tracking-tight">{groups['Available'].length} Available</span>
-          </div>
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-full border border-blue-100 shadow-sm whitespace-nowrap">
-            <span className="w-2 h-2 rounded-full bg-blue-500 shadow-sm shadow-blue-200" />
-            <span className="text-[11px] font-bold uppercase tracking-tight">{groups['Official Travel'].length} Travel</span>
-          </div>
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 text-rose-700 rounded-full border border-rose-100 shadow-sm whitespace-nowrap">
-            <span className="w-2 h-2 rounded-full bg-rose-500 shadow-sm shadow-rose-200" />
-            <span className="text-[11px] font-bold uppercase tracking-tight">{groups['On Leave'].length} Leave</span>
-          </div>
-        </div>
-
-        {users.length > 0 && (
-          <button
-            onClick={() => setModalOpen(true)}
-            className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-full text-[11px] font-bold text-slate-600 hover:bg-slate-100 hover:border-slate-300 transition-all active:scale-95 shadow-sm"
-          >
-            <i className="bi bi-people-fill text-green-700" />
-            Personnel <span className="text-slate-400 font-medium">({users.length})</span>
-          </button>
-        )}
-      </div>
+      <Availability groups={groups} onOpen={users.length ? () => setModalOpen(true) : undefined} />
 
       {/* ── PERSONNEL MODAL ── */}
       {modalOpen && createPortal(
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
           onClick={e => e.target === e.currentTarget && setModalOpen(false)}>
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col overflow-hidden">
+          <DialogSurface aria-label="Personnel status" onDismiss={() => setModalOpen(false)} className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col overflow-hidden">
             {/* Header */}
-            <div className="flex items-center justify-between px-5 pt-4 pb-2 flex-shrink-0"
-              style={{ background: 'linear-gradient(135deg,#0a2e0a,#155414)' }}>
+            <div className="flex items-center justify-between px-5 py-4 flex-shrink-0"
+              style={{ background: 'var(--forest)' }}>
               <div className="flex items-start gap-4">
                 <i className="bi bi-people-fill text-white text-base" />
                 <div>
                   <p className="text-white font-bold text-sm leading-none mb-0">Personnel Status</p>
-                  <p className="text-green-300 text-[10px] leading-none mt-0.5">{users.length} active personnel</p>
+                  <p className="text-green-100 text-xs mt-1">{users.length} active personnel</p>
                 </div>
               </div>
-              <button onClick={() => setModalOpen(false)} className="text-green-300 hover:text-white text-2xl leading-none">&times;</button>
+              <button onClick={() => setModalOpen(false)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-lg text-white hover:bg-white/10"><i className="bi bi-x-lg" /></button>
             </div>
 
             {/* Content - Scrollable */}
@@ -114,8 +90,8 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
                           {u.Name?.charAt(0) || '?'}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-emerald-900 text-sm truncate leading-none mb-0">{u.Name}</p>
-                          <p className="text-emerald-600 text-[10px] truncate leading-none mt-0.5">{u.Unit || u.Office || '—'}</p>
+                          <p className="font-semibold text-emerald-900 text-sm break-words leading-snug mb-0">{u.Name}</p>
+                          <p className="text-emerald-800 text-xs break-words leading-snug mt-0.5">{u.Unit || u.Office || '—'}</p>
                         </div>
                       </div>
                     ))}
@@ -139,13 +115,13 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
                           onClick={() => setSelected(u)}
                           className="flex items-start gap-4 px-3 py-2.5 bg-blue-50 rounded-lg border border-blue-100 hover:bg-blue-100 hover:border-blue-200 transition-colors text-left w-full"
                         >
-                          <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-blue-700 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
                             {u.Name?.charAt(0) || '?'}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="font-semibold text-blue-900 text-sm truncate leading-none mb-0">{u.Name}</p>
-                            <p className="text-blue-600 text-[10px] truncate leading-none mt-0.5">{u.Unit || u.Office || '—'}</p>
-                            {detail && <p className="text-blue-500 text-[10px] italic truncate leading-none mt-0.5">{detail}</p>}
+                            <p className="font-semibold text-blue-900 text-sm break-words leading-snug mb-0">{u.Name}</p>
+                            <p className="text-blue-800 text-xs break-words leading-snug mt-0.5">{u.Unit || u.Office || '—'}</p>
+                            {detail && <p className="text-blue-800 text-xs break-words leading-snug mt-0.5">{detail}</p>}
                           </div>
                           <i className="bi bi-chevron-right text-blue-400 text-xs flex-shrink-0" />
                         </button>
@@ -171,13 +147,13 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
                           onClick={() => setSelected(u)}
                           className="flex items-start gap-4 px-3 py-2.5 bg-red-50 rounded-lg border border-red-100 hover:bg-red-100 hover:border-red-200 transition-colors text-left w-full"
                         >
-                          <div className="w-8 h-8 rounded-full bg-red-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-red-700 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
                             {u.Name?.charAt(0) || '?'}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="font-semibold text-red-900 text-sm truncate leading-none mb-0">{u.Name}</p>
-                            <p className="text-red-600 text-[10px] truncate leading-none mt-0.5">{u.Unit || u.Office || '—'}</p>
-                            {detail && <p className="text-red-500 text-[10px] italic truncate leading-none mt-0.5">{detail}</p>}
+                            <p className="font-semibold text-red-900 text-sm break-words leading-snug mb-0">{u.Name}</p>
+                            <p className="text-red-800 text-xs break-words leading-snug mt-0.5">{u.Unit || u.Office || '—'}</p>
+                            {detail && <p className="text-red-800 text-xs break-words leading-snug mt-0.5">{detail}</p>}
                           </div>
                           <i className="bi bi-chevron-right text-red-400 text-xs flex-shrink-0" />
                         </button>
@@ -194,7 +170,7 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
                 Close
               </button>
             </div>
-          </div>
+          </DialogSurface>
         </div>,
         document.body
       )}
@@ -203,11 +179,11 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
       {selected && createPortal(
         <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4"
           onClick={e => e.target === e.currentTarget && setSelected(null)}>
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
+          <DialogSurface aria-label="Availability details" onDismiss={() => setSelected(null)} className="bg-white rounded-xl shadow-2xl w-full max-w-sm max-h-[85dvh] overflow-y-auto">
             {/* Header */}
-            <div className={`flex items-center justify-between px-5 pt-4 pb-2 flex-shrink-0 ${
-              selected.Status?.startsWith('Official Travel') ? 'bg-blue-600' :
-              selected.Status?.startsWith('On Leave') ? 'bg-red-600' : 'bg-emerald-600'
+            <div className={`flex items-center justify-between px-5 py-4 flex-shrink-0 ${
+              selected.Status?.startsWith('Official Travel') ? 'bg-blue-700' :
+              selected.Status?.startsWith('On Leave') ? 'bg-red-700' : 'bg-emerald-700'
             }`}>
               <div className="flex items-start gap-4">
                 <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
@@ -215,10 +191,10 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
                 </div>
                 <div>
                   <p className="text-white font-bold text-sm leading-none mb-0">{selected.Name}</p>
-                  <p className="text-white/80 text-[10px] leading-none mt-0.5">{selected.Unit || selected.Office || '—'}</p>
+                  <p className="text-white text-xs leading-none mt-0.5">{selected.Unit || selected.Office || '—'}</p>
                 </div>
               </div>
-              <button onClick={() => setSelected(null)} className="text-white/80 hover:text-white text-2xl leading-none">&times;</button>
+              <button onClick={() => setSelected(null)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-lg text-white hover:bg-white/10"><i className="bi bi-x-lg" /></button>
             </div>
 
             {/* Content */}
@@ -364,7 +340,7 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
                 Close
               </button>
             </div>
-          </div>
+          </DialogSurface>
         </div>,
         document.body
       )}

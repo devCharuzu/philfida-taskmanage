@@ -10,9 +10,9 @@ export default function DeadlineProgress({ task }) {
   // If deadline is passed, show full red bar
   if (now >= deadline) {
     return (
-      <div className="mb-2">
+      <div className="mt-4 mb-2">
         <div className="flex items-center justify-between text-xs text-red-600 font-semibold mb-1">
-          <span>Progress</span>
+          <span>Time elapsed</span>
           <span>Overdue</span>
         </div>
         <div className="w-full bg-red-100 rounded-full h-2 overflow-hidden">
@@ -30,7 +30,7 @@ export default function DeadlineProgress({ task }) {
   // Determine color based on progress and time remaining
   let bgColor = 'bg-green-100'
   let fillColor = 'bg-green-500'
-  let textColor = 'text-green-600'
+  let textColor = 'text-green-800'
   
   const daysRemaining = Math.ceil((deadline - now) / (1000 * 60 * 60 * 24))
   
@@ -41,17 +41,17 @@ export default function DeadlineProgress({ task }) {
   } else if (daysRemaining <= 3) {
     bgColor = 'bg-amber-100'
     fillColor = 'bg-amber-500'
-    textColor = 'text-amber-600'
+    textColor = 'text-amber-800'
   } else if (daysRemaining <= 7) {
     bgColor = 'bg-blue-100'
     fillColor = 'bg-blue-500'
-    textColor = 'text-blue-600'
+    textColor = 'text-blue-700'
   }
 
   return (
-    <div className="mb-2">
+    <div className="mt-4 mb-2">
       <div className={`flex items-center justify-between text-xs ${textColor} font-semibold mb-1`}>
-        <span>Progress</span>
+        <span>Time elapsed</span>
         <span>{Math.round(progress)}%</span>
       </div>
       <div className={`w-full ${bgColor} rounded-full h-2 overflow-hidden`}>
