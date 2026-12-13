@@ -30,22 +30,19 @@ export function preflight(req, res) {
 }
 
 // Production keeps privileged Supabase and push keys inside its own project.
-export async function forwardService(req, res, operation, token, request = fetch) {
-  try {
-    if (process.env.VERCEL_ENV !== 'production' || !process.env.TASKFLOW_GATEWAY_JWT) throw Error('Production only')
-    const project = process.env.SUPABASE_URL
-    checkTarget({ release: true, project, serverProject: process.env.VITE_SUPABASE_URL })
-    const result = await request(project + '/functions/v1/taskflow-services/' + operation, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(18000),
-      headers: {
-        'Content-Type': 'application/json', 'x-taskflow-session': token,
-        Authorization: 'Bearer ' + process.env.TASKFLOW_GATEWAY_JWT,
-      },
-      body: JSON.stringify(operation === 'android-release'
-        ? { download: req.body?.download === true }
-        : { notificationId: req.body?.notificationId }),
-    })
-    if (result.status !== 200) return res.status(result.status).end()
-    return res.status(200).json(await result.json())
-  } catch { return res.status(503).end() }
+export async function requestService(operation, body, token, request = fetch) {
+  if (process.env.VERCEL_ENV !== 'production' || !process.env.TASKFLOW_GATEWAY_JWT) throw Error('Production only')
+  const project = process.env.SUPABASE_URL
+  checkTarget({ release: true, project, serverProject: process.env.VITE_SUPABASE_URL })
+  const release = operation === 'android-release'
+  if (!release && (operation !== 'push-send' || !token)) throw Error('Staff session required')
+  return request(project + '/functions/v1/taskflow-services/' + operation, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(18000),
+    headers: {
+      'Content-Type': 'application/json',
+      ...(!release && { 'x-taskflow-session': token }),
+      Authorization: 'Bearer ' + process.env.TASKFLOW_GATEWAY_JWT,
+    },
+    body: JSON.stringify(release ? { download: body?.download === true } : { notificationId: body?.notificationId }),
+  })
 }

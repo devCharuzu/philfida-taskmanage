@@ -1,27 +1,35 @@
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { App } from '@capacitor/app'
 import { android, pilot, openFile, pushConfigured, site } from '../lib/platform'
 import { alertChoices, enableAlerts, testAlert, clearAndroid } from '../lib/android'
-import { credentials } from '../lib/access'
 import { staffAction } from '../lib/api'
 
 async function releaseInfo(download = false) {
   if (pilot) return { release: null }
   const response = await fetch(site + '/api/android-release', {
     method: 'POST', redirect: 'error',
-    headers: { Authorization: 'Bearer ' + credentials(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ download }),
   })
   if (!response.ok) throw Error('Download unavailable')
   return response.json()
 }
 
+function DownloadCode() {
+  return <figure className="apk-code">
+    <QRCodeSVG role="img" title="QR code to download TaskFlow for Android"
+      value={window.location.origin + '/android/download'} level="M" size={205} marginSize={4} />
+    <figcaption>Scan to download</figcaption>
+  </figure>
+}
+
 export function Release({ page = false }) {
   const [release, setRelease] = useState()
   const [build, setBuild] = useState(0)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   useEffect(() => {
     let active = true
     Promise.all([releaseInfo(), android ? App.getInfo() : null])
@@ -35,52 +43,64 @@ export function Release({ page = false }) {
   }, [])
   async function download() {
     setError('')
+    setBusy(true)
     try {
       const info = await releaseInfo(true)
       if (!info.url || info.release?.sha256 !== release.sha256) throw Error()
       if (android) await openFile(info.url)
       else window.location.assign(info.url)
     } catch { setError('Download unavailable. Refresh and try again.') }
+    finally { setBusy(false) }
   }
-  return <div className="mt-3 space-y-2 text-xs text-slate-600">
-    {error && <p role="status">{error}</p>}
-    {!error && release === undefined && <p>Checking Android releases…</p>}
-    {release === null && <p>No Android release is available yet.</p>}
-    {release && (build >= release.version_code ? <p>TaskFlow is up to date.</p> : <>
-      {android && build < release.minimum_code && <p className="font-semibold text-amber-800">This version is no longer supported. Please update TaskFlow.</p>}
-      <button className="btn-primary w-full" onClick={download}>
-        <i className="bi bi-android2" aria-hidden="true" /> {android ? 'Update TaskFlow' : 'Download Android app'}
-      </button>
-      <p>Version {release.version_name} · {(release.bytes / 1048576).toFixed(1)} MB</p>
-      <p>{release.notes}</p>
-      <details><summary>Verify SHA-256</summary><code className="break-all">{release.sha256}</code></details>
-      {!android && <>
-        {!page && <a className="block underline" href="/android">Installation guide</a>}
-        <details className="mt-2">
-          <summary>Open on another phone</summary>
-          <QRCodeSVG title="TaskFlow staff download page" className="mt-2" value={window.location.origin + '/android'} size={152} marginSize={4} />
-        </details>
+  const available = release && build < release.version_code
+  return <div className={page ? 'apk-options' : 'mt-3 text-xs text-slate-600'}>
+    <div className="min-w-0 space-y-2">
+      {page && <header>
+        <h1>TaskFlow for Android</h1>
+        <p>Download the app without an account.</p>
+      </header>}
+      {error && <p role="alert" className="text-red-800">{error} <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>}
+      {!error && release === undefined && <p role="status">Checking Android releases…</p>}
+      {release === null && <p>No Android release is available yet.</p>}
+      {release && !available && <p>TaskFlow is up to date.</p>}
+      {available && <>
+        {android && build < release.minimum_code && <p className="font-semibold text-amber-800">This version is no longer supported. Please update TaskFlow.</p>}
+        <button className="btn-primary w-full" onClick={download} disabled={busy}>
+          <i className="bi bi-android2" aria-hidden="true" />
+          {busy ? 'Preparing download…' : android ? 'Update TaskFlow' : 'Download Android app'}
+        </button>
+        <p>Version {release.version_name} · {(release.bytes / 1048576).toFixed(1)} MB · APK</p>
+        <details><summary className="cursor-pointer">Verify SHA-256</summary><code className="break-all">{release.sha256}</code></details>
+        {!android && !page && <>
+          <Link className="block underline" to="/android">Installation guide</Link>
+          <details>
+            <summary className="cursor-pointer">Open on another phone</summary>
+            <DownloadCode />
+          </details>
+        </>}
       </>}
-    </>)}
+    </div>
+    {page && available && !android && <DownloadCode />}
   </div>
 }
 
-export function DownloadPage({ session, hydrated }) {
-  useEffect(() => {
-    if (hydrated && session) sessionStorage.removeItem('taskflow_download')
-  }, [session, hydrated])
-  if (!hydrated) return null
-  if (!session) {
-    sessionStorage.setItem('taskflow_download', '1')
-    return <Navigate to="/" replace />
-  }
-  return <main className="min-h-screen bg-[#053e32] p-5 flex items-center justify-center">
-    <section className="rounded-2xl bg-white p-6 w-full max-w-md">
-      <img src="/philfida-seal.webp" width="56" alt="PhilFIDA" />
-      <h1 className="font-bold text-xl mt-4">TaskFlow for Android</h1>
-      <Release page />
-      <p className="my-4 text-sm text-slate-600">On an approved phone, open the downloaded APK and confirm installation. Sign in and choose your alerts in Settings. If installation is blocked, use TaskFlow in your browser and contact your office administrator.</p>
-      <Link className="font-semibold text-green-800" to="/">Back to TaskFlow</Link>
+export function DownloadPage() {
+  return <main className="apk-page">
+    <section>
+      <div className="agency">
+        <img src="/philfida-seal.webp" width="58" height="58" alt="PhilFIDA" />
+        <div><span>Republic of the Philippines</span>Philippine Fiber Industry<br />Development Authority</div>
+      </div>
+      <div className="apk-card">
+        <Release page />
+        <footer>
+          <h2>Getting started</h2>
+          <p>Open the downloaded APK on your Android phone and tap <strong>Install</strong>.
+            Then open TaskFlow and sign in or choose <strong>Create an account</strong>.
+            New accounts need Director approval to access the workspace.</p>
+        </footer>
+      </div>
+      <Link to="/"><i className="bi bi-arrow-left" aria-hidden="true" /> Back to TaskFlow</Link>
     </section>
   </main>
 }

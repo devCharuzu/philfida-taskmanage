@@ -9,19 +9,18 @@ const empty = (status: number) => new Response(null, { status, headers })
 Deno.serve(async req => {
   if (req.method !== 'POST') return empty(405)
   if (Deno.env.get('SUPABASE_URL') !== project) return empty(503)
-  const token = req.headers.get('x-taskflow-session')
-  if (!token || !/^[a-f0-9-]{72}$/i.test(token)) return empty(401)
   const op = new URL(req.url).pathname.split('/').pop()
+  if (op !== 'android-release' && op !== 'push-send') return empty(404)
+  const token = req.headers.get('x-taskflow-session')
+  if (op === 'push-send' && !/^[a-f0-9-]{72}$/i.test(token ?? '')) return empty(401)
   try {
     const db = createClient(project, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     })
     const body = await req.json()
     if (op === 'android-release') {
-      const data = await getRelease(db, token, body?.download === true)
-      return data ? Response.json(data, { headers }) : empty(403)
+      return Response.json(await getRelease(db, body?.download === true), { headers })
     }
-    if (op !== 'push-send') return empty(404)
     const id = body?.notificationId
     if (!Number.isInteger(id) || id < 1 || id > 2147483647) return empty(400)
     webpush.setVapidDetails('https://caraga-tms.vercel.app', Deno.env.get('TASKFLOW_VAPID_PUBLIC')!,

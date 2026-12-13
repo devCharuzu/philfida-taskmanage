@@ -1,4 +1,5 @@
-import { pilot } from '../lib/platform'
+import { Link } from 'react-router-dom'
+import { android, pilot } from '../lib/platform'
 import { passwordHint } from '../lib/enrollment'
 import { useState, useEffect, useRef } from 'react'
 import { useStore } from '../store/useStore'
@@ -434,6 +435,9 @@ export default function LoginPage() {
 
 
               <div className="auth-swap">New to TaskFlow? <button className="auth-link" onClick={() => switchTab('register')}>Create an account</button></div>
+              {!android && !pilot && <Link className="auth-link auth-android" to="/android">
+                <i className="bi bi-android2" aria-hidden="true" /> Download TaskFlow for Android
+              </Link>}
             </div>
           )}
 

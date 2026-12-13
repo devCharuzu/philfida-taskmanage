@@ -3,8 +3,8 @@
 [Caraga TMS](https://caraga-tms.vercel.app/) is the main application. Android
 packages the same React interface. Each environment has one Supabase backend
 for both clients. Use `npm run pilot:local` for development with the existing
-staging project. Staff can install [Android 1.6](https://caraga-tms.vercel.app/android)
-after signing in to the live site.
+staging project. Anyone can download [Android 1.6](https://caraga-tms.vercel.app/android)
+by button or QR code. Staff sign in or request an account in the app.
 
 See the [release notes](../CHANGELOG.md) and [Android build and notification guide](ANDROID.md).
 The [staging handoff](../STAGING.md) records the earlier pilot.

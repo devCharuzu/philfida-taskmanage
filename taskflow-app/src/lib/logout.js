@@ -13,7 +13,6 @@ export function logout(explicit = true) {
   // the sign-in form once device and session cleanup have finished.
   useStore.getState().clearSession(true)
   sessionStorage.removeItem('philfida_open_announcement')
-  sessionStorage.removeItem('taskflow_download')
   if (explicit) sessionStorage.removeItem(INBOX_ROUTE)
   const cleanup = [
     forgetAccess().then(() => flushRevocations(supabase)),

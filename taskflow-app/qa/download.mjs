@@ -12,7 +12,6 @@ const project = 'https://fixture.supabase.co'
 const file = Buffer.from('Local download fixture')
 const release = {version_code:9,version_name:'QA',minimum_code:2,notes:'QA only',
   sha256:createHash('sha256').update(file).digest('hex'),bytes:file.length}
-const token = 'a'.repeat(72)
 const target = project + '/storage/v1/object/sign/taskflow-releases/taskflow-9.apk?token=fixture'
 await build({
   logLevel:'warn',envDir:false,envPrefix:'IGNORE_ALL_ENV_',
@@ -27,7 +26,7 @@ const browser = await chromium.launch({channel:'chrome'})
 try {
   const page = await browser.newPage({serviceWorkers:'block',viewport:{width:360,height:780}})
   page.setDefaultTimeout(6000)
-  let mode = 'none', downloads = 0, lookups = 0
+  let mode = 'none', downloads = 0, staffRequests = 0
   const errors = []
   page.on('pageerror',e=>errors.push(e.name))
   await page.route('**/*', async route => {
@@ -39,18 +38,14 @@ try {
         headers:{'Content-Disposition':'attachment; filename="taskflow-9.apk"'}})
     }
     if (url.origin === project) {
-      if (url.pathname.endsWith('/taskflow_login')) return route.fulfill({json:{token,revoke:'sample'}})
-      if (url.pathname.endsWith('/taskflow_session')) return route.fulfill({json:{
-        ID:'local',AccountStatus:'Active',Role:'Employee',Region:'Region XIII',authMethod:'manual',
-      }})
+      staffRequests++
       return route.fulfill({json:[]})
     }
     if (url.origin !== origin) return route.abort()
     if (url.pathname === '/api/android-release') {
-      assert.equal(request.headers().authorization, 'Bearer '+token)
-      lookups++
+      assert.equal(request.headers().authorization, undefined)
       if (!request.postDataJSON().download) return route.fulfill({json:{release:mode==='none'?null:release}})
-      if (mode === 'revoked') return route.fulfill({status:403})
+      if (mode === 'revoked') return route.fulfill({json:{release:null}})
       return route.fulfill({json:{url:target,release:mode==='changed'?{...release,sha256:'changed'}:release}})
     }
     const path = resolve(root,'.'+url.pathname)
@@ -58,14 +53,12 @@ try {
     return route.fulfill({path:resolve(root,'index.html')})
   })
   await page.goto(origin+'/android')
-  await page.fill('#login-id','local')
-  assert.equal(lookups,0)
-  await page.fill('#login-pass','local-fixture')
-  await page.locator('form button[type=submit]').click()
   await page.getByText('No Android release is available yet.').waitFor()
   assert.equal(new URL(page.url()).pathname,'/android')
   const button = page.getByRole('button',{name:'Download Android app'})
+  const code = page.getByRole('img',{name:'QR code to download TaskFlow for Android'})
   assert.equal(await button.count(),0)
+  assert.equal(await code.count(),0)
   for (mode of ['changed','revoked']) {
     await page.reload()
     await button.click()
@@ -74,12 +67,29 @@ try {
   }
   mode = 'valid'
   await page.reload()
+  await code.waitFor()
+  assert.equal(await page.locator('#login-id').count(),0)
+  assert.equal(staffRequests,0)
+  for(const width of [320,375,768,1280]) {
+    await page.setViewportSize({width,height:800})
+    assert.ok(await code.isVisible() && await button.isVisible())
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    if (process.env.QA_SCREENSHOTS) await page.screenshot({path:'.cache/android-page-'+width+'.png',fullPage:true})
+  }
   const pending = page.waitForEvent('download')
   await button.click()
   const download = await pending
   assert.equal(download.suggestedFilename(),'taskflow-9.apk')
   assert.deepEqual(readFileSync(await download.path()),file)
   assert.equal(downloads,1)
+  await page.getByRole('link',{name:'Back to TaskFlow'}).click()
+  await page.locator('#login-id').waitFor()
+  await page.getByRole('link',{name:'Download TaskFlow for Android'}).click()
+  await code.waitFor()
+  assert.equal(new URL(page.url()).pathname,'/android')
+  await page.goto(origin+'/director')
+  await page.locator('#login-id').waitFor()
+  assert.equal(new URL(page.url()).pathname,'/')
   assert.deepEqual(errors,[])
-  console.log('PASS protected /android login return, unpublished, changed, revoked and valid downloads using local fixtures')
+  console.log('PASS public /android, QR, unpublished, changed, revoked and valid downloads, login link and protected workspace')
 } finally { await browser.close() }

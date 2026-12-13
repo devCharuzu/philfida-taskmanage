@@ -107,10 +107,9 @@ test('web push uses the authorized route and generic text, skips unknown provide
 })
 
 test('production edge gateway keeps service credentials out of the web host', async () => {
-  const { forwardService } = await import('../server/backend.js')
+  const { requestService } = await import('../server/backend.js')
   const env = { VERCEL_ENV:'production', TASKFLOW_GATEWAY_JWT:'public-gateway', SUPABASE_URL:production, VITE_SUPABASE_URL:production }
   const saved = Object.fromEntries(Object.keys(env).map(k => [k,process.env[k]]))
-  const res = { status(code){this.code=code;return this}, end(){}, json(value){this.value=value} }
   let sent
   try {
     Object.assign(process.env,env)
@@ -118,17 +117,53 @@ test('production edge gateway keeps service credentials out of the web host', as
       sent = {url,...options}
       return Response.json({release:null})
     }
-    await forwardService({body:{download:true,other:'ignored'}},res,'android-release','staff',request)
-    assert.equal(res.code,200)
+    const response = await requestService('android-release',{download:true,path:'ignored'},undefined,request)
+    assert.equal(response.status,200)
     assert.equal(sent.url,production+'/functions/v1/taskflow-services/android-release')
     assert.equal(sent.redirect,'error')
     assert.equal(sent.headers.Authorization,'Bearer public-gateway')
-    assert.equal(sent.headers['x-taskflow-session'],'staff')
+    assert.equal(sent.headers['x-taskflow-session'],undefined)
     assert.deepEqual(JSON.parse(sent.body),{download:true})
+    await assert.rejects(requestService('push-send',{notificationId:1},null,request), /Staff session/)
+    await requestService('push-send',{notificationId:1},'staff',request)
+    assert.equal(sent.headers['x-taskflow-session'],'staff')
+    assert.deepEqual(JSON.parse(sent.body),{notificationId:1})
     process.env.VERCEL_ENV='preview'
-    await forwardService({},res,'android-release','staff',request)
-    assert.equal(res.code,503)
+    await assert.rejects(requestService('android-release',{},undefined,request), /Production only/)
   } finally {
+    for (const [key,value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
+})
+
+test('stable QR download redirects to a fresh published APK only, without a staff session', async () => {
+  const { default: androidRelease } = await import('../api/android-release.js')
+  const env = { VERCEL_ENV:'production', TASKFLOW_ANDROID_ENV:'production', TASKFLOW_SERVICES:'edge',
+    TASKFLOW_GATEWAY_JWT:'public-gateway', SUPABASE_URL:production, VITE_SUPABASE_URL:production }
+  const saved = Object.fromEntries(Object.keys(env).map(k => [k,process.env[k]]))
+  const originalFetch = globalThis.fetch
+  const apk = production + '/storage/v1/object/sign/taskflow-releases/taskflow-7.apk?token=fixture'
+  const req = {method:'GET', headers:{}, query:{path:'ignored'}}
+  const res = {setHeader(k,v){this[k]=v}, redirect(code,url){this.code=code; this.url=url}}
+  let data
+  try {
+    Object.assign(process.env,env)
+    globalThis.fetch = async (_,init) => {
+      assert.equal(init.headers['x-taskflow-session'],undefined)
+      assert.deepEqual(JSON.parse(init.body),{download:true})
+      return Response.json(data)
+    }
+    for (const url of [apk, null, 'https://example.org/other.apk', apk.replace('taskflow-7','taskflow-5')]) {
+      data = url ? {release:{version_code:7},url} : {release:null}
+      await androidRelease(req,res)
+      assert.equal(res.code,302)
+      assert.match(res['Cache-Control'],/no-store/)
+      assert.equal(res.url,url===apk ? apk : '/android')
+    }
+  } finally {
+    globalThis.fetch = originalFetch
     for (const [key,value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key]
       else process.env[key] = value

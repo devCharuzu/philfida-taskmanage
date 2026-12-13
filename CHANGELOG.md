@@ -7,6 +7,20 @@ git already does. What it adds is the part git cannot recover: *what a change wa
 for*, *what else it touched* (SQL patches, Vercel env vars, Supabase state), and
 *what has to be undone alongside the code* so a revert actually lands.
 
+## [2026-12-14] Android downloads without a staff account
+
+Open [TaskFlow for Android](https://caraga-tms.vercel.app/android) from the sign-in
+screen or share the page directly. Use the button or scan the visible QR code.
+The code points to [the latest published APK](https://caraga-tms.vercel.app/android/download).
+Each request gets a new 60-second link. The bucket stays private. The public API
+returns version, size and checksum information and omits internal release notes.
+Workspace access and push delivery still require staff authorization.
+
+This updates the website and the `taskflow-services` Edge Function. The signed
+1.6 APK and database schema are unchanged. To withdraw a release, unpublish its
+row. To restore staff-only downloads, revert this change and redeploy both the
+web app and `taskflow-services` from `7f29300` with JWT verification enabled.
+
 ## [2026-12-14] TaskFlow 1.6 for Android and Caraga TMS
 
 [Web workspace](https://caraga-tms.vercel.app/) and [staff download](https://caraga-tms.vercel.app/android)

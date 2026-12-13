@@ -8,9 +8,10 @@ The web dashboard and Android app use the same Supabase project within each envi
 ## Production 1.6 · build 7
 
 Open [Get TaskFlow for Android](https://caraga-tms.vercel.app/android) in the
-phone browser. Sign in with an active staff account, download the APK and
-install it separately from the pilot. Sign in again inside TaskFlow and
-choose task and chat alerts in Settings. The app link for Google sign-in is
+phone browser or scan the QR code on the page. Download the APK without signing
+in and install it separately from the pilot. Open TaskFlow and sign in or choose
+**Create an account**. New accounts require Director approval. Choose task and
+chat alerts in Settings. The app link for Google sign-in is
 `https://caraga-tms.vercel.app/android/callback`. Check the fingerprint at
 [Android App Links](https://caraga-tms.vercel.app/.well-known/assetlinks.json).
 
@@ -203,7 +204,8 @@ Production Vercel uses `TASKFLOW_ANDROID_ENV=production`, `TASKFLOW_SERVICES=edg
 `VITE_VAPID_PUBLIC_KEY`. Deploy `taskflow-services` and `taskflow-sender` to
 the live Supabase project with JWT verification enabled. Supabase holds
 `TASKFLOW_FCM_JSON`, `TASKFLOW_VAPID_PUBLIC` and `TASKFLOW_VAPID_PRIVATE`.
-The API validates staff sessions for release access. Downloads expire in 60 seconds.
+The public release endpoint can sign only the latest published APK. Each signed
+URL expires in 60 seconds. Push requests still require staff authorization.
 The scheduled sender consumes a one-use proof and only processes queued events.
 See [database operations](../supabase/README.md) for validation and scheduling.
 
@@ -279,8 +281,9 @@ support contact. Run `npm run android:publish` to verify the package and signer,
 upload an immutable APK to the private `taskflow-releases` bucket, read it back, verify its digest and publish
 its version, size and SHA-256. No publishing runs during a normal build.
 
-The signed-in download page is `/android`. Its QR code contains only the page URL.
-Settings offers a download or update when a published APK exists. The download
-endpoint checks active access again and issues a 60-second link. To withdraw a
+The public download page is `/android`. The QR code contains the permanent
+`/android/download` URL, which redirects to a freshly signed APK link or
+back to the page if no release is available. The public API omits release
+notes. Settings offers a download or update when a published APK exists. To withdraw a
 release set its `android_releases.published` flag to false. Keep the web app
 available and ship a fix with a higher version code and the same certificate.

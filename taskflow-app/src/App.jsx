@@ -57,7 +57,6 @@ function LoginRoute({ hydrated, error }) {
 
   // Already logged in — redirect to their dashboard
   if (session) {
-    if (sessionStorage.getItem('taskflow_download')) return <Navigate to="/android" replace />
     if (session.Role === 'Director')       return <Navigate to="/director"  replace />
     if (session.Role === 'Records')        return <Navigate to="/records"   replace />
     if (session.Role === 'Unit Head')      return <Navigate to="/unithead"  replace />
@@ -112,7 +111,7 @@ export default function App() {
     {!downloadPage && session && <AnnouncementPopup key={'news-' + session.ID} onOpenAnnouncements={goToAnnouncements} />}
     {!downloadPage && hydrated && session && <UpcomingAvailabilityPanel key={'availability-' + session.ID} schedules={availabilitySchedules || []} />}
     <Routes>
-      <Route path="/android" element={<DownloadPage hydrated={hydrated} session={session} />} />
+      <Route path="/android" element={<DownloadPage />} />
       <Route path="/"          element={<LoginRoute hydrated={hydrated} error={error} />} />
       <Route path="/dashboard" element={<ProtectedRoute hydrated={hydrated} error={error}><DashboardPage /></ProtectedRoute>} />
       <Route path="/unithead"  element={<ProtectedRoute role="Unit Head" hydrated={hydrated} error={error}><UnitHeadPage /></ProtectedRoute>} />

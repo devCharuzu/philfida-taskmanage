@@ -1,13 +1,11 @@
-export async function getRelease(db, token, download) {
-  const { data: staff, error } = await db.rpc('taskflow_session', {
-    p_token: token, p_action: 'profile',
-  })
-  if (error || staff?.AccountStatus !== 'Active') return null
+// This is the only public operation. Ignore caller-supplied versions and paths.
+export async function getRelease(db, download) {
   const { data: release, error: lookupError } = await db.from('android_releases')
-    .select('version_code,version_name,minimum_code,bytes,notes,sha256')
+    .select('version_code,version_name,minimum_code,bytes,sha256')
     .eq('published', true).order('version_code', { ascending: false }).limit(1).maybeSingle()
   if (lookupError) throw lookupError
   if (!release) return { release: null }
+  if (!Number.isSafeInteger(release.version_code) || release.version_code < 1) throw Error('Invalid release version.')
   const config = await db.storage.getBucket('taskflow-releases')
   if (config.error || config.data?.public !== false) throw Error('Private release bucket required.')
   const bucket = db.storage.from('taskflow-releases')

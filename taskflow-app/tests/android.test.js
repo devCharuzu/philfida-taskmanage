@@ -34,24 +34,19 @@ test('worker revalidates before sending, skips revoked devices and classifies fa
   assert.equal(resultFor('messaging/invalid-argument'), 'failed')
 })
 
-test('download verifies staff and object availability, signs only the published version for a minute', async () => {
-  let active = false, present = false, signed = 0
+test('public downloads need no staff lookup and only sign the latest published private object for one minute', async () => {
+  let published = false, present = false, signed = 0
   const release = { version_code: 12 }
   const db = {
-    rpc: async (name, args) => {
-      assert.equal(name, 'taskflow_session')
-      assert.deepEqual(args, { p_token: 'proof', p_action: 'profile' })
-      return { data: active ? { AccountStatus:'Active' } : null }
-    },
     from(table) {
       assert.equal(table, 'android_releases')
-      assert.ok(active)
       return this
     },
-    select() { return this },
+    select(columns) { assert.equal(columns, 'version_code,version_name,minimum_code,bytes,sha256'); return this },
     eq(field, value) { assert.deepEqual([field, value], ['published', true]); return this },
-    order() { return this }, limit() { return this },
-    maybeSingle: async () => ({ data: release }),
+    order(field, options) { assert.deepEqual([field, options], ['version_code', {ascending:false}]); return this },
+    limit(n) { assert.equal(n,1); return this },
+    maybeSingle: async () => ({ data: published ? release : null }),
     storage: { getBucket: async () => ({ data:{public:false} }), from(bucket) {
       assert.equal(bucket, 'taskflow-releases')
       return {
@@ -64,17 +59,17 @@ test('download verifies staff and object availability, signs only the published 
       }
     } },
   }
-  assert.equal(await getRelease(db,'proof',true), null)
-  active = true
-  assert.deepEqual(await getRelease(db,'proof',true), { release:null })
+  assert.deepEqual(await getRelease(db,true), { release:null })
+  published = true
+  assert.deepEqual(await getRelease(db,true), { release:null })
   present = true
-  assert.deepEqual(await getRelease(db,'proof',false), { release })
+  assert.deepEqual(await getRelease(db,false), { release })
   assert.equal(signed, 0)
-  assert.equal((await getRelease(db,'proof',true)).url,'https://example.invalid/test')
+  assert.equal((await getRelease(db,true)).url,'https://example.invalid/test')
   db.storage.getBucket = async () => ({ data:{public:true} })
-  await assert.rejects(getRelease(db,'proof',true), /Private release bucket/)
-  active = false
-  assert.equal(await getRelease(db,'proof',true), null)
+  await assert.rejects(getRelease(db,true), /Private release bucket/)
+  published = false
+  assert.deepEqual(await getRelease(db,true), {release:null})
   assert.equal(signed, 1)
 })
 

@@ -49,6 +49,44 @@
 .auth-rule { margin:22px 0; color:var(--muted); font-size:13px; display:flex; align-items:center; gap:15px; }
 .auth-rule::before,.auth-rule::after { content:""; height:1px; flex:1; background:var(--line); }
 .auth-swap { margin-top:26px; color:var(--muted); justify-content:center; }
+.auth-android { display:flex; align-items:center; justify-content:center; gap:9px; margin-top:12px; min-height:44px; }
+.auth-android i { font-size:19px; }
+
+/* The installer is public. Keep both download options visible on small screens. */
+.apk-page {
+  flex:none; min-height:100dvh; padding:clamp(24px,6vh,64px) 5%;
+  display:grid; place-items:center; background:var(--forest); color:white;
+}
+.apk-page > section { width:min(100%,760px); min-width:0; }
+.apk-card {
+  background:white; color:var(--ink); margin:28px 0 16px; border-radius:22px;
+  overflow:hidden; box-shadow:0 16px 44px #001c1426;
+}
+.apk-options {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:36px; align-items:center;
+  padding:clamp(28px,4vw,46px); color:var(--muted); font-size:13px;
+}
+.apk-options h1 { font-size:clamp(27px,3.2vw,36px); line-height:1.2; font-weight:750; letter-spacing:-.045em; color:var(--ink); }
+.apk-options header p { font-size:15px; margin:10px 0 24px; }
+.apk-options .btn-primary { min-height:52px; font-size:16px; margin-bottom:4px; }
+.apk-options .btn-primary i { font-size:22px; }
+.apk-options summary { color:var(--green); font-weight:550; }
+.apk-code { display:grid; justify-items:center; color:var(--forest); font-size:14px; font-weight:650; gap:10px; }
+.apk-code svg { max-width:100%; height:auto; border:1px solid var(--line); border-radius:14px; background:white; }
+.apk-card footer { padding:24px clamp(28px,4vw,46px) 28px; background:var(--canvas); border-top:1px solid var(--line); }
+.apk-card footer h2 { font-size:17px; font-weight:700; margin-bottom:6px; }
+.apk-card footer p { color:#425850; line-height:1.65; }
+.apk-page section > a { display:inline-flex; gap:10px; align-items:center; min-height:44px; color:white; font-weight:550; }
+.apk-page section > a:hover { text-decoration:underline; }
+@media (max-width:700px) {
+  .apk-page { padding-block:24px 14px; }
+  .apk-card { margin:20px 0 6px; border-radius:16px; }
+  .apk-options { grid-template-columns:minmax(0,1fr); padding:26px 5%; gap:20px; text-align:center; }
+  .apk-options header p { margin:8px 0 18px; font-size:14px; }
+  .apk-code svg { width:164px; }
+  .apk-code { gap:6px; }
+  .apk-card footer { padding:18px 6% 22px; }
+}
 #panel-login form + form { margin-top:16px; }
 #panel-register .grid { grid-template-columns:1.35fr 1fr; }
 #panel-register button[type=submit] { margin-top:20px; }
