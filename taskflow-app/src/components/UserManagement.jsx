@@ -1,3 +1,4 @@
+import { staffLocations } from '../lib/staffLocations'
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../store/useStore'
@@ -5,8 +6,6 @@ import {
   updateUserAccountStatus,
   updateUserRole,
   deleteUser,
-  UNITS,
-  OFFICES,
   hasSupabaseAuthSession,
 } from '../lib/api'
 import { withErrorHandling, validateForm, ERROR_MESSAGES } from '../lib/errorHandler'
@@ -21,8 +20,10 @@ export default function UserManagement({ users, onSync }) {
 
   const [filter,       setFilter]       = useState('Pending')
   const [editUser,     setEditUser]     = useState(null)
+  const [details, setDetails] = useState({})
   const [editRole,     setEditRole]     = useState('')
   const [editUnit,     setEditUnit]     = useState('')
+  const location = staffLocations(editRole, editUnit)
   const [loading,      setLoading]      = useState(null)
 
   // Delete flow
@@ -87,12 +88,14 @@ export default function UserManagement({ users, onSync }) {
 
   async function handleSaveEdit() {
     setEditError('')
+    if (!details.name?.trim()) { setEditError('Enter the staff name.'); return }
+    if (details.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) { setEditError('Enter a valid email address.'); return }
 
     const validation = validateForm(
       { editRole, editUnit },
       {
         editRole: { required: true, label: 'Role' },
-        editUnit: { required: true, label: editRole === 'Director' ? 'Office' : 'Unit' }
+        editUnit: { required: true, label: location.label }
       }
     )
 
@@ -114,13 +117,14 @@ export default function UserManagement({ users, onSync }) {
     setLoading(editUser.ID + '_edit')
     try {
       await withErrorHandling(async () => {
-        await updateUserRole(editUser.ID, editRole, editUnit, session.ID, password)
+        await updateUserRole(editUser.ID, editRole, editUnit, session.ID, password, details)
       }, ERROR_MESSAGES.DATABASE)
       await onSync()
       setEditPasswordOpen(false)
       setEditUser(null)
     } catch (error) {
       console.error('Failed to update user role:', error)
+      setEditPasswordOpen(false)
       setEditError(error.message || 'Failed to update user. Please try again.')
     } finally {
       setLoading(null)
@@ -164,129 +168,6 @@ export default function UserManagement({ users, onSync }) {
     }
   }
 
-  function UserCard({ user: u, loading, onApprove, onDeactivate, onReactivate, onEdit, onDelete }) {
-    const [menuOpen, setMenuOpen] = useState(false)
-    const btnRef = useRef()
-
-    return (
-      <div className="person-card">
-        <div className="person-identity">
-          <span className="desk-initials" aria-hidden="true">{u.Name?.trim().split(/\s+/).slice(0,2).map(word => word[0]).join('')}</span>
-          <div>
-            <UserStatusPopover name={u.Name} status={u.Status} popoverMaxW={280} chipClassName="person-name" />
-            <small>{u.Email || 'No email'}</small>
-          </div>
-        </div>
-        <div className="person-unit">{u.Unit || u.Office || 'Unassigned'}<small>ID {u.ID}</small></div>
-        <div className="person-role">{u.Role === 'Employee' ? 'Unit Personnel' : u.Role}</div>
-        <div className="person-status" data-status={u.AccountStatus}>{u.AccountStatus || 'Active'}</div>
-        <button aria-label={'Actions for ' + u.Name} aria-expanded={menuOpen} ref={btnRef} onClick={() => setMenuOpen(!menuOpen)}
-          className="task-icon">
-          <i className="bi bi-three-dots" aria-hidden="true" />
-        </button>
-
-        {/* Action Menu Dropdown */}
-        <PortalDropdown anchorRef={btnRef} open={menuOpen} onClose={() => setMenuOpen(false)}>
-          {u.AccountStatus === 'Pending' && (
-            <button onClick={() => { onApprove(); setMenuOpen(false) }} disabled={loading === u.ID + '_approve'}
-              className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 text-left text-slate-700">
-              <i className="bi bi-check-lg text-green-700" /> Approve Account
-            </button>
-          )}
-          {u.AccountStatus === 'Active' && (
-            <button onClick={() => { onDeactivate(); setMenuOpen(false) }} disabled={loading === u.ID + '_deactivate'}
-              className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-50 text-left text-slate-700">
-              <i className="bi bi-person-x text-amber-600" /> Deactivate Account
-            </button>
-          )}
-          {u.AccountStatus === 'Deactivated' && (
-            <button onClick={() => { onReactivate(); setMenuOpen(false) }} disabled={loading === u.ID + '_reactivate'}
-              className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-50 text-left text-slate-700">
-              <i className="bi bi-person-check text-emerald-600" /> Reactivate Account
-            </button>
-          )}
-          <div className="border-t border-slate-100" />
-          <button onClick={() => { onEdit(); setMenuOpen(false) }}
-            className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-50 text-left text-slate-700">
-            <i className="bi bi-pencil text-green-700" /> Edit User
-          </button>
-          <div className="border-t border-slate-100" />
-          <button onClick={() => { onDelete(); setMenuOpen(false) }}
-            className="w-full flex items-center gap-3 px-4 py-3 hover:bg-red-50 text-left text-red-600">
-            <i className="bi bi-trash3 text-red-500" /> Delete Permanently
-          </button>
-        </PortalDropdown>
-      </div>
-    )
-  }
-
-  // ── Portal Dropdown ─────────────────────────────────
-  function PortalDropdown({ anchorRef, open, onClose, children }) {
-    const [pos, setPos] = useState({ top: 0, left: 0 })
-    const dropdownRef = useRef()
-
-    // Position dropdown
-    useEffect(() => {
-      if (open && anchorRef.current) {
-        const rect = anchorRef.current.getBoundingClientRect()
-        const viewportHeight = window.innerHeight
-        const viewportWidth = window.innerWidth
-        const dropdownHeight = 200
-        const dropdownWidth = 212
-
-        let left = rect.left + rect.width / 2 - dropdownWidth / 2
-        let top = rect.bottom + 4
-
-        if (left < 8) left = 8
-        if (left + dropdownWidth > viewportWidth - 8) left = viewportWidth - dropdownWidth - 8
-        if (top + dropdownHeight > viewportHeight - 8) top = rect.top - dropdownHeight - 4
-
-        setPos({ top: Math.max(8,top), left })
-        dropdownRef.current?.querySelector("button")?.focus({ preventScroll:true })
-      }
-    }, [open, anchorRef])
-
-    // Click outside to close
-    useEffect(() => {
-      if (!open) return
-      function handleClick(e) {
-        if (dropdownRef.current && !dropdownRef.current.contains(e.target) &&
-            anchorRef.current && !anchorRef.current.contains(e.target)) {
-          onClose()
-        }
-      }
-      document.addEventListener('mousedown', handleClick)
-      return () => document.removeEventListener('mousedown', handleClick)
-    }, [open, onClose, anchorRef])
-
-    // ESC key to close
-    useEffect(() => {
-      if (!open) return
-      function handleKey(e) {
-        if (e.key === 'Escape' || e.key === 'Tab' && !dropdownRef.current?.contains(e.target)) {
-          onClose()
-          anchorRef.current?.focus()
-        }
-      }
-      document.addEventListener('keydown', handleKey)
-      return () => document.removeEventListener('keydown', handleKey)
-    }, [open, onClose])
-
-    if (!open) return null
-
-    return createPortal(
-      <div
-        ref={dropdownRef}
-        className="fixed bg-white border border-slate-200 rounded-lg shadow-xl z-50 py-1 w-[212px] max-h-[calc(100dvh-16px)] overflow-y-auto"
-        style={{ top: `${pos.top}px`, left: `${pos.left}px` }}
-        onClick={e => e.stopPropagation()}
-      >
-        {children}
-      </div>,
-      document.body
-    )
-  }
-
   return (
     <div className="space-y-6 w-full">
 
@@ -321,11 +202,12 @@ export default function UserManagement({ users, onSync }) {
             <UserCard
               key={u.ID}
               user={u}
+              isSelf={session.ID === u.ID}
               loading={loading}
               onApprove={() => handleApprove(u.ID)}
               onDeactivate={() => handleDeactivate(u.ID)}
               onReactivate={() => handleReactivate(u.ID)}
-              onEdit={() => { setEditUser(u); setEditRole(u.Role); setEditUnit(u.Unit || u.Office || ''); setEditError('') }}
+              onEdit={() => { setDetails({ name: u.Name, email: u.Email || '', designation: u.Designation || '' }); setEditUser(u); setEditRole(u.Role); setEditUnit(u.Unit || u.Office || ''); setEditError('') }}
               onDelete={() => openDeleteConfirm(u)}
             />
           ))}
@@ -359,6 +241,13 @@ export default function UserManagement({ users, onSync }) {
             </div>
 
             <div className="p-6 space-y-4">
+              {[['name', 'Full name'], ['designation', 'Designation'], ['email', 'Email']].map(([field, label]) => (
+                <label key={field} className="block text-xs font-semibold text-slate-600">
+                  {label}
+                  <input className="input mt-1" type={field === 'email' ? 'email' : 'text'} value={details[field]}
+                    onChange={e => setDetails({ ...details, [field]: e.target.value })} />
+                </label>
+              ))}
               <div className="space-y-1">
                 <label htmlFor="eu-role" className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Role</label>
                 <select
@@ -375,7 +264,7 @@ export default function UserManagement({ users, onSync }) {
               </div>
               <div className="space-y-1">
                 <label htmlFor="eu-unit" className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
-                  {editRole === 'Director' ? 'Office' : 'Unit'}
+                  {location.label}
                 </label>
                 <select
                   id="eu-unit"
@@ -383,8 +272,8 @@ export default function UserManagement({ users, onSync }) {
                   value={editUnit}
                   onChange={e => { setEditUnit(e.target.value); setEditError('') }}
                 >
-                  <option value="">Select {editRole === 'Director' ? 'Office' : 'Unit'}</option>
-                  {(editRole === 'Director' ? OFFICES : UNITS).map(u => <option key={u}>{u}</option>)}
+                  <option value="">Select {location.label}</option>
+                  {location.options.map(u => <option key={u}>{u}</option>)}
                 </select>
               </div>
 
@@ -426,7 +315,7 @@ export default function UserManagement({ users, onSync }) {
         <DirectorPasswordModal
           icon="bi-person-gear"
           title="Save User Changes"
-          subtitle={`Update role and unit for ${editUser.Name}`}
+          subtitle={`Update account details for ${editUser.Name}`}
           theme="success"
           confirmLabel="Save"
           confirmIcon="bi-check-lg"
@@ -545,5 +434,129 @@ export default function UserManagement({ users, onSync }) {
         document.body
       )}
     </div>
+  )
+}
+
+// Keep the open actions menu mounted when a background refresh updates the roster.
+function UserCard({ user: u, isSelf, loading, onApprove, onDeactivate, onReactivate, onEdit, onDelete }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const btnRef = useRef()
+
+  return (
+    <div className="person-card">
+      <div className="person-identity">
+        <span className="desk-initials" aria-hidden="true">{u.Name?.trim().split(/\s+/).slice(0,2).map(word => word[0]).join('')}</span>
+        <div>
+          <UserStatusPopover name={u.Name} status={u.Status} popoverMaxW={280} chipClassName="person-name" />
+          <small>{u.Email || 'No email'}</small>
+        </div>
+      </div>
+      <div className="person-unit">{u.Unit || u.Office || 'Unassigned'}<small>ID {u.ID}</small></div>
+      <div className="person-role">{u.Role === 'Employee' ? 'Unit Personnel' : u.Role}</div>
+      <div className="person-status" data-status={u.AccountStatus}>{u.AccountStatus || 'Active'}</div>
+      <button disabled={isSelf} aria-label={'Actions for ' + u.Name} aria-expanded={menuOpen} ref={btnRef} onClick={() => setMenuOpen(!menuOpen)}
+        className="task-icon">
+        <i className="bi bi-three-dots" aria-hidden="true" />
+      </button>
+
+      {/* Action Menu Dropdown */}
+      <PortalDropdown anchorRef={btnRef} open={menuOpen} onClose={() => setMenuOpen(false)}>
+        {u.AccountStatus === 'Pending' && (
+          <button onClick={() => { onApprove(); setMenuOpen(false) }} disabled={loading === u.ID + '_approve'}
+            className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 text-left text-slate-700">
+            <i className="bi bi-check-lg text-green-700" /> Approve Account
+          </button>
+        )}
+        {u.AccountStatus === 'Active' && (
+          <button onClick={() => { onDeactivate(); setMenuOpen(false) }} disabled={loading === u.ID + '_deactivate'}
+            className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-50 text-left text-slate-700">
+            <i className="bi bi-person-x text-amber-600" /> Deactivate Account
+          </button>
+        )}
+        {u.AccountStatus === 'Deactivated' && (
+          <button onClick={() => { onReactivate(); setMenuOpen(false) }} disabled={loading === u.ID + '_reactivate'}
+            className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-50 text-left text-slate-700">
+            <i className="bi bi-person-check text-emerald-600" /> Reactivate Account
+          </button>
+        )}
+        <div className="border-t border-slate-100" />
+        <button onClick={() => { onEdit(); setMenuOpen(false) }}
+          className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-50 text-left text-slate-700">
+          <i className="bi bi-pencil text-green-700" /> Edit User
+        </button>
+        <div className="border-t border-slate-100" />
+        <button onClick={() => { onDelete(); setMenuOpen(false) }}
+          className="w-full flex items-center gap-3 px-4 py-3 hover:bg-red-50 text-left text-red-600">
+          <i className="bi bi-trash3 text-red-500" /> Delete Permanently
+        </button>
+      </PortalDropdown>
+    </div>
+  )
+}
+
+// ── Portal Dropdown ─────────────────────────────────
+function PortalDropdown({ anchorRef, open, onClose, children }) {
+  const [pos, setPos] = useState({ top: 0, left: 0 })
+  const dropdownRef = useRef()
+
+  // Position dropdown
+  useEffect(() => {
+    if (open && anchorRef.current) {
+      const rect = anchorRef.current.getBoundingClientRect()
+      const viewportHeight = window.innerHeight
+      const viewportWidth = window.innerWidth
+      const dropdownHeight = 200
+      const dropdownWidth = 212
+
+      let left = rect.left + rect.width / 2 - dropdownWidth / 2
+      let top = rect.bottom + 4
+
+      if (left < 8) left = 8
+      if (left + dropdownWidth > viewportWidth - 8) left = viewportWidth - dropdownWidth - 8
+      if (top + dropdownHeight > viewportHeight - 8) top = rect.top - dropdownHeight - 4
+
+      setPos({ top: Math.max(8,top), left })
+      dropdownRef.current?.querySelector("button")?.focus({ preventScroll:true })
+    }
+  }, [open, anchorRef])
+
+  // Click outside to close
+  useEffect(() => {
+    if (!open) return
+    function handleClick(e) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target) &&
+          anchorRef.current && !anchorRef.current.contains(e.target)) {
+        onClose()
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [open, onClose, anchorRef])
+
+  // ESC key to close
+  useEffect(() => {
+    if (!open) return
+    function handleKey(e) {
+      if (e.key === 'Escape' || e.key === 'Tab' && !dropdownRef.current?.contains(e.target)) {
+        onClose()
+        anchorRef.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', handleKey)
+    return () => document.removeEventListener('keydown', handleKey)
+  }, [open, onClose])
+
+  if (!open) return null
+
+  return createPortal(
+    <div
+      ref={dropdownRef}
+      className="fixed bg-white border border-slate-200 rounded-lg shadow-xl z-50 py-1 w-[212px] max-h-[calc(100dvh-16px)] overflow-y-auto"
+      style={{ top: `${pos.top}px`, left: `${pos.left}px` }}
+      onClick={e => e.stopPropagation()}
+    >
+      {children}
+    </div>,
+    document.body
   )
 }

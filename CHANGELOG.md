@@ -7,6 +7,112 @@ git already does. What it adds is the part git cannot recover: *what a change wa
 for*, *what else it touched* (SQL patches, Vercel env vars, Supabase state), and
 *what has to be undone alongside the code* so a revert actually lands.
 
+## [2026-12-14] TaskFlow 1.6 for Android and Caraga TMS
+
+[Web workspace](https://caraga-tms.vercel.app/) and [staff download](https://caraga-tms.vercel.app/android)
+use the existing live Supabase project. Refresh the web page and sign in again.
+Install Android build 7 separately from the staging app. Select alerts in Settings.
+The APK SHA-256 is `4d3378c20fc676b2f62371b83d56cd40b7a0471ef5f70feb813839d4cf27b137`.
+
+- The five incremental December 13 UTC migrations cover Android, enrollment,
+  browser push, staff access and scheduled delivery. They retain staff IDs,
+  assignments, messages and files. Pilot accounts, files and credentials stay in staging.
+- Both clients use verified sessions. Employee ID login upgrades eligible legacy
+  passwords after verification. Google-only accounts keep their sign-in method.
+- The [release guide](taskflow-app/ANDROID.md) covers signing, links, the private
+  APK bucket and the two JWT-protected Supabase functions. No signing or sender
+  secrets belong in Git or in the web bundle.
+- Checked APK identity, certificate, callback and backend, 59 automated tests,
+  synthetic upgrade and rollback, the live schema in a rolled-back transaction,
+  and simulated Google returns on web and both Android launch paths.
+  Production phone sign-in, battery behavior and timed delivery remain field checks.
+
+**Recovery.** To withdraw this APK, set `published=false` for version code 7 in
+`public.android_releases`. Pause Android delivery with
+`select cron.unschedule('taskflow-sender');`. Preserve production data, session
+checks and password hashes. The preceding web revision `635da29` cannot use the
+new access policies. Deploy a compatible web fix and, for Android, sign a higher
+version code with the same key. Withdrawing the APK does not remove existing installs.
+
+## [2026-12-14] Google sign-in enabled for web and Android staging
+
+Configured a shared Google Web application client, the Supabase callback and
+two exact return URLs for staging. The initial client secret was exposed in a
+browser tool response. It was disabled and replaced before use. Only the
+replacement was configured in staging Auth. No APK rebuild, production
+change or merge was needed.
+
+`npm run test:staging-google` verifies the hosted authorization redirects and
+both cancellation destinations without account access. A tester also signed
+in on a physical Android phone. Staging confirmed a matching TaskFlow session.
+See [staging status](STAGING.md) for the remaining web and device checks.
+To stop new Google sign-ins,
+disable Google in staging Auth only and reload both clients. Existing sessions
+need separate revocation if required. Employee ID login remains available.
+
+## [2026-12-14] Staging 1.5 build 6 · Updates and delivery checks
+
+Added offline APK verification, private bucket and upload integrity checks,
+session-bound Web Push, generic browser alerts, device check reporting and
+a local database upgrade and rollback rehearsal. The four-role Chrome flow,
+employee approval and simulated closed-tab push and download tests passed.
+See [the handoff](STAGING.md) for the remaining physical and release checks.
+
+Only staging received `20261213185330`. Existing Web Push subscriptions need
+renewal at sign-in. Roll back a pilot client using the retained 1.4 web build
+and a higher Android version signed with the same test certificate. Preserve
+the session protections. The old sender and ID-only subscription routines are
+incompatible with the new Web Push contract. No production change or merge.
+
+## [2026-12-14] Shared web and Android accounts · staging 1.4 build 5
+
+Caraga TMS remains the main website. One React app and one backend per
+environment serve web and Android. Added pending registration, Director
+approval receipts, verified Google session handling, and build checks that
+prevent mixing staging and production. See [staging status](STAGING.md) for
+checks and open release gates. The test OAuth client was configured after this build.
+
+Only staging received `20261213183154` and `20261213183317`. No production
+release or merge. If a client rollback is needed, keep the upgraded login
+and password verifier for accounts with hashed passwords. Restore the last
+compatible web build and use a higher version code with the same certificate
+to roll back Android code. Preserve account data and the hosted sender.
+
+## [2026-12-14] Hosted Android sender and phone checks on staging
+
+The existing Supabase staging project now processes mobile alerts. The Mac
+sender was stopped after validation. The Director can open **Monitor → Phone
+tests** to compare Firebase receipts with observed outcomes and export a local
+test report. The Android 1.3 package is unchanged.
+
+See [the deployment ledger](STAGING.md) for the three migrations and test
+results. Follow the [sender runbook](supabase/staging/SENDER.md) before
+starting the Mac fallback or rotating the dedicated staging identity.
+Rolling back a website leaves the hosted schedules running.
+
+## [2026-12-14] Android and web staging work in progress
+
+See [the staging handoff](STAGING.md) for the current build, test evidence,
+open items, and the production release checklist. The source changes are
+uncommitted. Keep pilot SQL, test accounts and private build inputs out of
+the production deployment.
+
+- The existing React client now also runs in Capacitor. Both pilot builds
+  use the same hosted staging database, staff sessions, inbox and attachments.
+- Added Android device registration, a Firebase sender, alert routing, photo
+  selection, private previews, shared calendars and roster updates.
+- Added staging support for announcement receipts and archives, assignment
+  editing and archives, and Director account administration.
+- Reverting local code does not undo hosted database migrations. Keep the web
+  build and APK compatible with the installed session API during rollback.
+
+## [2026-12-13] TaskFlow interface at `635da29`
+
+- Updated role navigation, responsive boards and lists, dispatch, chat,
+  calendars, profiles and the staff directory. This is the last committed
+  web baseline before the Android work. The earlier session verified the
+  deployed interface. No Android pilot migrations were part of this commit.
+
 ## [2026-10-13] Scheduling welcome and pending application updates
 
 - Show one shared travel/leave welcome modal for every role on sign-in, including advance filings as soon as the roster refreshes (within 15 seconds for other accounts).

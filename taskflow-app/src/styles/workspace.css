@@ -289,3 +289,5 @@ button.person-name:hover { text-decoration:underline; }
   .desk-logo .desk-seal { width:32px; height:32px; }
   .desk-tools button[aria-label="Notifications"], .desk-schedule { width:38px; }
 }
+
+.app-paused #root, .app-paused [role="dialog"] { visibility:hidden; }

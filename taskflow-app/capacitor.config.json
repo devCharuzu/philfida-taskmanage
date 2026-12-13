@@ -1,0 +1,11 @@
+{
+  "appId": "ph.gov.philfida.taskflow",
+  "appName": "TaskFlow",
+  "webDir": "dist",
+  "loggingBehavior": "none",
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false },
+  "plugins": {
+    "PushNotifications": { "presentationOptions": [] },
+    "Keyboard": { "resizeOnFullScreen": true }
+  }
+}

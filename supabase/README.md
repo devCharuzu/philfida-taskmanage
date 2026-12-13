@@ -1,4 +1,31 @@
-# `supabase/` — local stack definition
+# TaskFlow database and delivery
+
+## Production 1.6
+
+The live database has an independent migration history. The December 13 UTC
+release applies only the five `20261213*_taskflow_*.sql` migrations in order
+and records their versions in the migration ledger. Keep the reconstructed
+baseline, staging SQL, seed data and pilot sender out of that project.
+Run [the inventory](tests/release-compatibility.sql) and check that a request
+without a staff session returns no workspace rows. See the [release notes](../CHANGELOG.md)
+for withdrawal and recovery.
+
+For scheduled delivery, deploy both functions with JWT verification enabled.
+Set the production secrets as described in [Android setup](../taskflow-app/ANDROID.md).
+The single row in `taskflow_private.sender_config` takes the live project's
+public anon JWT and `production=true`. Run `select taskflow_private.wake_sender(true);`
+and commit. This verifies FCM credentials without delivering a message.
+Check the matching `net._http_response` for HTTP 200 and `validated=true`.
+Set `taskflow.validation_id` to that request ID in the same session as
+[enable-sender.sql](operations/enable-sender.sql) and run it within ten minutes.
+Check `cron.job_run_details` for success. The ten-second poll calls the Edge
+Function only when work is due. Maintenance runs every ten minutes.
+
+## Local development
+
+The [staging handoff](../STAGING.md) tracks the hosted test project used by
+both web and Android. Keep the existing production backend and its staff IDs
+at release. Do not apply the staging baseline, pilot policies or fixtures there.
 
 Migrations and seed data for the **local** development stack. See
 `../LOCAL_DEV_SETUP.md` for the full setup and the promotion path.
@@ -25,7 +52,11 @@ found by reading application code against the schema — see
 production project, diff the generated schema against these migrations, and fold
 any differences into the drift migration. Only then is `supabase db push` safe.
 
-## Security caveat for the manual login model
+## Legacy baseline before the workspace migration
+
+The following describes the old reconstruction. The workspace migration
+adds restrictive policies and revokes legacy write paths. The new clients
+use per-user sessions and verified operations.
 
 The reconstructed policies give the shared `anon` role broad access so the SPA's
 Personnel-ID login can use Supabase without a per-user Auth token. The browser's
@@ -62,9 +93,30 @@ Dependency order, not chronological. It matters:
 | 001400 | `push_subscriptions` | Standalone |
 | 001500 | `reconcile_undocumented_prod_drift` | **Must precede 001600** — creates the signatory columns it grants on |
 | 001600 | `security_lock_passwords` | Revokes `Password` from anon, adds `login_user()` |
-| 001700 | `announcements` | Newest feature |
+| 001700 | `announcements` | Announcement and recipient records |
 | 20261013 02:44 | `fix_chat_read_name_matching` | Uses exact HiddenBy name tokens to avoid overlapping-name false reads |
 | 20261013 04:00 | `shared_presence_schedules` | Persists future travel/leave across accounts and adds verified owner write RPCs |
+| 20261213 13:32 | `taskflow_android` | Shared sessions, alert queue and mobile release metadata. Requires a coordinated client upgrade |
+| 20261213 18:23 | `taskflow_enrollment` | Registration, approval receipts, Google verification and password hashing |
+| 20261213 18:49 | `taskflow_web_push` | Session-bound browser subscriptions and one-use server claims. Requires the matching browser client and API |
+| 20261213 19:36 | `taskflow_workspace` | Staff access, role checks, private calendar, file ownership and legacy password upgrade |
+| 20261213 19:43 | `taskflow_sender` | Dormant pg_cron and pg_net delivery functions, activated separately in production |
+
+Use [the compatibility inventory](tests/release-compatibility.sql) on a sanitized
+copy before preparing production changes. Reconcile legacy anonymous policies,
+private attachment paths, existing password verification and staff email uniqueness.
+The hosted pilot has additional policies and routines in [staging](staging/).
+It uses separate migration history. Running only the base migrations does not
+recreate the pilot.
+
+## Local release rehearsal
+
+From `taskflow-app`, run `npm run test:upgrade` using Node 24. This uses an
+in-memory PGlite database with synthetic staff and minimal Auth and Storage
+interfaces. It tests the reconstructed baseline, upgrade, pre-commit rollback,
+duplicate email rejection, reapplication and both delivery suites. It reads
+neither project credentials nor backups. Production drift, file access and
+post-commit recovery still require a representative sanitized environment.
 
 ## Not migrations
 

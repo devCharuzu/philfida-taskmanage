@@ -1,3 +1,4 @@
+import { AttachmentPicker, SelectedFiles, ImagePreview, isImagePath } from './Attachments'
 import { EmptyState } from './TaskList'
 import DialogSurface from './DialogSurface'
 import { useState, useEffect, useRef, useCallback } from 'react'
@@ -43,32 +44,44 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
   const [menuFor, setMenuFor] = useState(null)   // comment ID whose ⋮ menu is open
   const [unsending, setUnsending] = useState(null)
   const scrollRef = useRef(null)
-  const fileRef   = useRef(null)
+  const [sendError, setSendError] = useState('')
   const inputRef  = useRef(null)
   // L5 FIX: use a ref on the container so drag-and-drop doesn't rely on
   // document.querySelector('.chat-wrap') which found nothing.
   const wrapRef   = useRef(null)
 
-  // Mark messages as read on open — optimistic local update first so the
-  // unread badge on the task card clears the instant the chat opens, instead
-  // of waiting on the network round trip to the DB.
+  // The message and its notification can arrive on separate refreshes.
+  // Depend on their IDs so subsequent syncs of the same thread stay quiet.
+  const lastMessage = comments.at(-1)?.ID
+  const lastNotice = useStore(s => s.globalData.notifications.find(n =>
+    n.Type === 'chat' && String(n.TaskID) === String(taskId))?.ID)
+  const syncRef = useRef(onSync)
+  syncRef.current = onSync
   useEffect(() => {
-    const currentData = useStore.getState().globalData
-    useStore.getState().setGlobalData({
-      ...currentData,
-      comments: currentData.comments.map(c =>
-        String(c.TaskID) === String(taskId) &&
-        c.SenderName !== session.Name &&
-        !hasUserRead(c.HiddenBy, session.Name)
-          ? { ...c, HiddenBy: c.HiddenBy ? `${c.HiddenBy},${session.Name}` : session.Name }
-          : c
-      ),
-    })
-    markChatRead(taskId, session.Name).then(() => {
-      markChatNotificationsRead(taskId, session.ID).then(() => onSync())
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    function readVisibleThread() {
+      const store = useStore.getState()
+      if (document.hidden || store.session?.ID !== session.ID) return
+      store.setGlobalData(current => ({
+        ...current,
+        comments: current.comments.map(c =>
+          String(c.TaskID) === String(taskId) &&
+          (c.SenderID ? c.SenderID !== session.ID : c.SenderName !== session.Name) &&
+          !hasUserRead(c.HiddenBy, session.Name)
+            ? { ...c, HiddenBy: c.HiddenBy ? `${c.HiddenBy},${session.Name}` : session.Name }
+            : c
+        ),
+      }))
+      Promise.all([
+        markChatRead(taskId, session.Name),
+        markChatNotificationsRead(taskId, session.ID),
+      ]).then(() => {
+        if (useStore.getState().session?.ID === session.ID) return syncRef.current()
+      }).catch(() => { /* Retry when the thread resumes or receives a message. */ })
+    }
+    readVisibleThread()
+    document.addEventListener('visibilitychange', readVisibleThread)
+    return () => document.removeEventListener('visibilitychange', readVisibleThread)
+  }, [taskId, session.ID, session.Name, lastMessage, lastNotice])
 
   // Dismiss the message menu on an outside click or Escape.
   useEffect(() => {
@@ -125,28 +138,19 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
   }, [])
 
   async function handleSend() {
-    if (!text.trim() && files.length === 0) return
+    if (sending || (!text.trim() && files.length === 0)) return
+    setSendError('')
     setSending(true)
     try {
       await addComment({ taskId, sender: session.Name, message: text, files })
-      await onSync()
       setText('')
       setFiles([])
+      await onSync()
+    } catch (error) {
+      setSendError(error.message || 'Could not send your message. Please try again.')
     } finally {
       setSending(false)
     }
-  }
-
-  function handleFileSelect(e) {
-    const selected = Array.from(e.target.files)
-    if (selected.length > 0) {
-      setFiles(prev => [...prev, ...selected])
-    }
-    e.target.value = ''
-  }
-
-  function removeFile(i) {
-    setFiles(f => f.filter((_, idx) => idx !== i))
   }
 
   // Unsend removes the message for everyone, so confirm first — there's no undo.
@@ -177,7 +181,7 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
   // same person sent them within the same minute *of the same day* — the day check
   // matters, or 9:14 AM Monday and 9:14 AM Tuesday collapse into one run.
   const sameRun = (a, b) => {
-    if (!a || !b || a.SenderName !== b.SenderName) return false
+    if (!a || !b || (a.SenderID && b.SenderID ? a.SenderID !== b.SenderID : a.SenderName !== b.SenderName)) return false
     const da = new Date(a.TimeStamp)
     const db = new Date(b.TimeStamp)
     return da.toDateString() === db.toDateString() &&
@@ -369,7 +373,7 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
                   {msgs.map((c) => {
                     // H4 FIX: use c.ID as key, not array index — prevents stale renders
                     // when messages are inserted or the list is reordered.
-                    const isOwn = c.SenderName === session.Name
+                    const isOwn = c.SenderID ? String(c.SenderID) === String(session.ID) : c.SenderName === session.Name
                     const parsed = parseMsg(c.Message)
                     const urls = parsed.files ? parsed.files.split('|').filter(Boolean) : []
 
@@ -413,7 +417,7 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
                               aria-label="Message options"
                               aria-expanded={menuFor === c.ID}
                               className={`flex h-6 w-6 items-center justify-center rounded-full text-slate-400 transition-all hover:bg-slate-200/70 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600
-                                ${menuFor === c.ID ? 'opacity-100' : 'opacity-0 focus:opacity-100 group-hover/msg:opacity-100'}`}
+                                ${menuFor === c.ID ? 'opacity-100' : 'opacity-100 md:opacity-0 md:focus:opacity-100 md:group-hover/msg:opacity-100'}`}
                             >
                               <i className="bi bi-three-dots-vertical text-xs" />
                             </button>
@@ -441,19 +445,16 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
                           {urls.length > 0 && (
                             <div className={`space-y-2 ${parsed.text ? 'mt-2' : ''}`}>
                               {urls.map((url, j) => {
-                                const name = decodeURIComponent(url.split('?')[0].split('/').pop()) || 'file'
-                                const isImage = /\.(jpe?g|png|gif|webp|svg)(\?|$)/i.test(url)
+                                let name = url.split('?')[0].split('/').pop() || 'file'
+                                try { name = decodeURIComponent(name) } catch { /* literal percent sign */ }
                                 const ext = url.split('?')[0].split('.').pop().toLowerCase()
 
-                                if (isImage) {
+                                if (isImagePath(url)) {
                                   return (
-                                    <img
-                                      key={j}
-                                      src={url}
-                                      alt={name}
-                                      onClick={() => setLightbox({ url, name })}
-                                      className="max-w-[200px] sm:max-w-[240px] rounded-lg cursor-pointer hover:opacity-90 transition-opacity border border-black/10"
-                                    />
+                                    <button type="button" key={url} className="block max-w-full" aria-label={'Open ' + name}
+                                      onClick={() => setLightbox({ url, name })}>
+                                      <ImagePreview path={url} name={name} />
+                                    </button>
                                   )
                                 }
 
@@ -489,69 +490,22 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
             )}
           </div>
 
-          {/* Staged Files Preview */}
-          {files.length > 0 && (
-            <div className="px-3 sm:px-5 py-3 bg-white border-t border-slate-100">
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
-                {files.map((f, i) => {
-                  const ext = f.name.split('.').pop().toLowerCase()
-                  const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext)
-
-                  return (
-                    <div
-                      key={i}
-                      className="flex-shrink-0 flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 file-chip"
-                    >
-                      {isImage ? (
-                        <div className="w-8 h-8 rounded-lg bg-slate-200 flex items-center justify-center">
-                          <i className="bi bi-image text-slate-400 text-sm" />
-                        </div>
-                      ) : (
-                        <span className="text-lg">{ICON_MAP[ext] || '📎'}</span>
-                      )}
-                      <div className="max-w-[120px]">
-                        <p className="text-xs font-medium text-slate-700 truncate">{f.name}</p>
-                        <p className="text-[10px] text-slate-400">{(f.size / 1024).toFixed(1)} KB</p>
-                      </div>
-                      <button
-                        onClick={() => removeFile(i)}
-                        className="w-5 h-5 flex items-center justify-center rounded-full bg-slate-200 hover:bg-red-100 text-slate-500 hover:text-red-500 transition-colors"
-                      >
-                        <i className="bi bi-x-sm text-xs" />
-                      </button>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
+          {sendError && <p role="alert" className="px-3 py-2 text-xs text-red-700">{sendError}</p>}
+          {files.length > 0 && <div className="min-w-0 flex-shrink-0 px-3">
+            <SelectedFiles files={files} setFiles={setFiles} disabled={sending} />
+          </div>}
 
           {/* Input Area */}
-          <div className="input-area flex items-end gap-2 px-3 sm:px-4 pt-3 bg-white border-t border-slate-200 flex-shrink-0"
+          <div className="input-area flex items-center gap-1 sm:gap-2 px-2 sm:px-4 pt-3 bg-white border-t border-slate-200 flex-shrink-0"
             style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
-            {/* Attach Button */}
-            <button
-              onClick={() => fileRef.current?.click()}
-              title="Attach file"
-              className="flex-shrink-0 h-10 w-10 flex items-center justify-center text-slate-400 hover:text-green-700 hover:bg-green-50 rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
-            >
-              <i className="bi bi-paperclip text-base" />
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              multiple
-              accept={ACCEPT}
-              className="hidden"
-              onChange={handleFileSelect}
-            />
+            <AttachmentPicker compact accept={ACCEPT} setFiles={setFiles} disabled={sending} />
 
             {/* Text Input */}
-            <div className="flex-1 relative">
+            <div className="flex-1 min-w-0 relative">
               <textarea
-                ref={inputRef}
+                disabled={sending} ref={inputRef}
                 className="block w-full min-h-[40px] max-h-[120px] px-3.5 py-2.5 bg-slate-100 border-0 rounded-2xl text-sm leading-5 resize-none focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:bg-white transition-all duration-200"
-                aria-label="Message" placeholder="Write a message…"
+                aria-label="Message" placeholder="Message…"
                 value={text}
                 onChange={e => setText(e.target.value)}
                 onKeyDown={e => {

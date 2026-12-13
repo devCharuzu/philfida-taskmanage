@@ -1,7 +1,8 @@
+import { calendarDelta, overlaps, scheduled } from '../lib/calendar'
 import DialogSurface from './DialogSurface'
 import { useState, useEffect, lazy, Suspense} from 'react'
-import { updatePresence, uploadFiles, getSignedFileUrl, buildTravelStatus, getPresenceSchedules, savePresenceSchedule, cancelPresenceSchedule } from '../lib/api'
-import { getManilaDateTimeString, getPresenceScheduleWindow, toCalendarReminder, toPresenceScheduleRecord } from '../lib/availability'
+import { staffAction, updatePresence, uploadFiles, getSignedFileUrl, buildTravelStatus, getPresenceSchedules } from '../lib/api'
+import { createPresenceScheduleId, getManilaDateTimeString, getPresenceScheduleWindow, toCalendarReminder } from '../lib/availability'
 import { useStore } from '../store/useStore'
 
 const MONTH_NAMES = [
@@ -40,6 +41,8 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear())
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth()) // 0-indexed
   const [selectedDateStr, setSelectedDateStr] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [refreshError, setRefreshError] = useState('')
   const [reminders, setReminders] = useState([])
   const [liveTime, setLiveTime] = useState('')
   const [liveDate, setLiveDate] = useState('')
@@ -70,10 +73,10 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
 
   // Sync returnDate when active calendar date changes
   useEffect(() => {
-    if (selectedDateStr) {
+    if (selectedDateStr && !editingReminderId) {
       setReturnDate(selectedDateStr)
     }
-  }, [selectedDateStr])
+  }, [selectedDateStr, editingReminderId])
 
   // ── Manila Live Clock ──────────────────────────────────────────
   useEffect(() => {
@@ -97,64 +100,86 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
   useEffect(() => {
     if (!userId) return
     let active = true
+    let revision = 0
     const loadReminders = async () => {
+      if (document.hidden) return
+      const request = ++revision
       const stored = localStorage.getItem(`philfida_calendar_reminders_${userId}`)
       let localReminders = []
       if (stored) {
         try { localReminders = JSON.parse(stored) } catch (e) { console.error(e) }
       }
       try {
-        const sharedSchedules = (await getPresenceSchedules(userId)).filter(schedule => String(schedule.UserID) === String(userId))
-        if (!active) return
+        const [allSchedules, personal] = await Promise.all([
+          getPresenceSchedules(userId), staffAction('calendar-list'),
+        ])
+        if (!active || request !== revision) return
+        const sharedSchedules = allSchedules.filter(schedule => String(schedule.UserID) === String(userId))
         const sharedIds = new Set(sharedSchedules.map(schedule => String(schedule.ID)))
         const localScheduleById = new Map(localReminders.map(reminder => [String(reminder.id), reminder]))
-        const ordinaryReminders = localReminders.filter(reminder => reminder.type !== 'travel' && reminder.type !== 'leave')
+        const ordinaryReminders = localReminders.filter(item => !scheduled(item))
+        {
+          // Move pre-sync local reminders once. Never replay cached copies of remote deletions.
+          const legacy = ordinaryReminders.filter(item => !item.synced && !personal.some(r => r.id === item.id))
+          if (legacy.length) {
+            const delta = calendarDelta([], legacy)
+            await staffAction('calendar-save', delta)
+            personal.push(...delta.items)
+          }
+          if (!active || request !== revision) return
+          if (ordinaryReminders.some(r => !r.synced)) {
+            localStorage.setItem(`philfida_calendar_reminders_${userId}`, JSON.stringify(localReminders.filter(scheduled)))
+          }
+        }
         const legacySchedules = localReminders.filter(reminder =>
           (reminder.type === 'travel' || reminder.type === 'leave')
           && !reminder.shared
           && !sharedIds.has(String(reminder.id))
         )
         const merged = [
-          ...ordinaryReminders,
+          ...personal,
           ...legacySchedules,
           ...sharedSchedules.map(schedule => toCalendarReminder(schedule, localScheduleById.get(String(schedule.ID)))),
         ]
+        setRefreshError('')
         setReminders(merged)
       } catch (e) {
         console.error('[PRESENCE-SCHEDULES] Could not load shared calendar schedules:', e)
-        if (active) setReminders(localReminders)
+        if (active && request === revision) {
+          setRefreshError('Calendar refresh failed. Retrying automatically.')
+          setReminders(previous => previous.length ? previous : localReminders)
+        }
       }
     }
     loadReminders()
+    const timer = setInterval(loadReminders, 15000)
+    document.addEventListener('visibilitychange', loadReminders)
+    window.addEventListener('taskflow-sync', loadReminders)
     window.addEventListener('storage', loadReminders)
     window.addEventListener('presence-reminders-changed', loadReminders)
     return () => {
       active = false
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', loadReminders)
+      window.removeEventListener('taskflow-sync', loadReminders)
       window.removeEventListener('storage', loadReminders)
       window.removeEventListener('presence-reminders-changed', loadReminders)
     }
   }, [userId])
 
   const saveReminders = async (updated) => {
-    const previousSchedules = reminders.filter(reminder => reminder.shared && (reminder.type === 'travel' || reminder.type === 'leave'))
-    const nextSchedules = updated.filter(reminder => reminder.type === 'travel' || reminder.type === 'leave')
-    const nextScheduleIds = new Set(nextSchedules.map(reminder => String(reminder.id)))
+    if (saving) return false
+    setSaving(true)
+    const delta = calendarDelta(reminders, updated)
     try {
-      for (const schedule of nextSchedules) {
-        const previous = reminders.find(reminder => String(reminder.id) === String(schedule.id))
-        const isChanged = !previous?.shared
-          || JSON.stringify(toPresenceScheduleRecord(previous)) !== JSON.stringify(toPresenceScheduleRecord(schedule))
-        if (isChanged) await savePresenceSchedule(userId, toPresenceScheduleRecord(schedule))
-      }
-      for (const removed of previousSchedules) {
-        if (!nextScheduleIds.has(String(removed.id))) await cancelPresenceSchedule(userId, removed.id)
-      }
+      await staffAction('calendar-save', delta)
     } catch (error) {
       console.error('[PRESENCE-SCHEDULES] Could not save shared calendar schedules:', error)
-      window.alert(`Could not save this availability schedule.\n\n${error.message || 'Please check your connection and try again.'}`)
+      window.alert(`Could not save this calendar entry.\n\n${error.message || 'Please check your connection and try again.'}`)
       return false
-    }
+    } finally { setSaving(false) }
 
+    const removedActive = reminders.some(item => item.applied && delta.cancel.includes(item.id))
     const persisted = updated.map(reminder =>
       reminder.type === 'travel' || reminder.type === 'leave'
         ? { ...reminder, shared: true }
@@ -162,8 +187,12 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
     )
     setReminders(persisted)
     if (userId) {
-      localStorage.setItem(`philfida_calendar_reminders_${userId}`, JSON.stringify(persisted))
-      window.dispatchEvent(new Event('storage'))
+      localStorage.setItem(`philfida_calendar_reminders_${userId}`, JSON.stringify(persisted.filter(scheduled)))
+      if (delta.schedules.length || delta.cancel.length) {
+        if (removedActive) await updatePresence(userId, 'Available').catch(() => window.alert('Availability could not refresh. Please reconnect.'))
+        await checkAndApplyScheduledPresence(userId)
+        window.dispatchEvent(new Event('taskflow-sync'))
+      }
       window.dispatchEvent(new Event('presence-reminders-changed'))
     }
     return true
@@ -234,7 +263,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
   }
 
   const getRemindersForDate = (dateStr) => {
-    return reminders.filter(r => r.date === dateStr).sort((a, b) => a.time.localeCompare(b.time))
+    return reminders.filter(r => r.date === dateStr || (scheduled(r) && r.date < dateStr && r.returnDate >= dateStr)).sort((a, b) => a.time.localeCompare(b.time))
   }
 
   // ── Reminder Handlers ─────────────────────────────────────────
@@ -247,20 +276,11 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
     }
 
     if (remType === 'travel' || remType === 'leave') {
-      const S1 = selectedDateStr
-      const E1 = returnDate || selectedDateStr
-
-      const hasOverlap = reminders.some(r => {
-        if (editingReminderId && r.id === editingReminderId) return false
-        if (r.type !== 'travel' && r.type !== 'leave') return false
-        
-        const S2 = r.date
-        const E2 = r.returnDate || r.date
-        return S1 <= E2 && S2 <= E1
-      })
-
-      if (hasOverlap) {
-        alert(`You already have a scheduled Official Travel or Leave that overlaps with this date range (${S1} to ${E1}). You cannot add duplicate or overlapping availability reminders.`)
+      const proposed = { date: selectedDateStr, time: remTime, returnDate, timeEnd: returnTime }
+      const { start, end } = getPresenceScheduleWindow(proposed)
+      if (end <= start) { alert('Return must be after the start time.'); return }
+      if (overlaps(reminders, proposed, editingReminderId)) {
+        alert('This time overlaps another travel or leave schedule.')
         return
       }
 
@@ -286,146 +306,23 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
       if (!titleToSave) return
     }
 
-    let updated;
-    if (editingReminderId) {
-      updated = reminders.map(r => {
-        if (r.id === editingReminderId) {
-          const startDateTime = `${selectedDateStr} ${remTime}`
-          
-          // Get true current time in Asia/Manila (Philippines Standard Time)
-          const now = new Date()
-          let manilaNowStr = ''
-          try {
-            const formatter = new Intl.DateTimeFormat('en-US', {
-              timeZone: 'Asia/Manila',
-              year: 'numeric',
-              month: '2-digit',
-              day: '2-digit',
-              hour: '2-digit',
-              minute: '2-digit',
-              hour12: false
-            })
-            const parts = formatter.formatToParts(now)
-            const map = {}
-            parts.forEach(p => { map[p.type] = p.value })
-            manilaNowStr = `${map.year}-${map.month}-${map.day} ${map.hour}:${map.minute}`
-          } catch (error) {
-            manilaNowStr = getManilaDateString(now) + ' 08:00'
-          }
-
-          let isCurrentlyApplied = r.applied
-          if ((remType === 'travel' || remType === 'leave') && (r.applied || manilaNowStr >= startDateTime)) {
-            let fullStatus = ''
-            if (remType === 'travel') {
-              fullStatus = buildTravelStatus({
-                activity: travelActivity.trim(),
-                location: travelLocation.trim(),
-                dateRange: `${selectedDateStr} ${remTime} to ${returnDate} ${returnTime}`,
-                lat: travelGeo?.lat, lng: travelGeo?.lng,
-              })
-            } else {
-              fullStatus = `On Leave — ${leaveType}: ${leaveReason.trim()} (${selectedDateStr} ${remTime} to ${returnDate} ${returnTime})`
-            }
-            // Surface a failed write instead of marking it applied silently —
-            // the reminder would otherwise look active to this user while the
-            // database, and so every other account, still held the old status.
-            updatePresence(userId, fullStatus).catch(err => {
-              console.error('Realtime edit presence fail:', err)
-              window.alert(`Saved to your calendar, but your availability could not be updated.\n\n${err.message || 'Please try again.'}`)
-            })
-            isCurrentlyApplied = true
-          }
-
-          return {
-            ...r,
-            title: titleToSave,
-            notes: notesToSave,
-            time: remTime,
-            timeEnd: remType !== 'normal' ? returnTime : undefined,
-            date: selectedDateStr,
-            color: finalColor,
-            type: remType,
-            travelActivity: remType === 'travel' ? travelActivity.trim() : undefined,
-            travelLocation: remType === 'travel' ? travelLocation.trim() : undefined,
-            travelLat: remType === 'travel' ? (travelGeo?.lat ?? null) : undefined,
-            travelLng: remType === 'travel' ? (travelGeo?.lng ?? null) : undefined,
-            leaveType: remType === 'leave' ? leaveType : undefined,
-            leaveReason: remType === 'leave' ? leaveReason.trim() : undefined,
-            returnDate: remType !== 'normal' ? returnDate : undefined,
-            attachments: remAttachments,
-            applied: isCurrentlyApplied
-          }
-        }
-        return r
-      })
-    } else {
-      const startDateTime = `${selectedDateStr} ${remTime}`
-      const now = new Date()
-      let manilaNowStr = ''
-      try {
-        const formatter = new Intl.DateTimeFormat('en-US', {
-          timeZone: 'Asia/Manila',
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false
-        })
-        const parts = formatter.formatToParts(now)
-        const map = {}
-        parts.forEach(p => { map[p.type] = p.value })
-        manilaNowStr = `${map.year}-${map.month}-${map.day} ${map.hour}:${map.minute}`
-      } catch (error) {
-        manilaNowStr = getManilaDateString(now) + ' 08:00'
-      }
-
-      let isCurrentlyApplied = false
-      if ((remType === 'travel' || remType === 'leave') && manilaNowStr >= startDateTime) {
-        let fullStatus = ''
-        if (remType === 'travel') {
-          fullStatus = buildTravelStatus({
-            activity: travelActivity.trim(),
-            location: travelLocation.trim(),
-            dateRange: `${selectedDateStr} ${remTime} to ${returnDate} ${returnTime}`,
-            lat: travelGeo?.lat, lng: travelGeo?.lng,
-          })
-        } else {
-          fullStatus = `On Leave — ${leaveType}: ${leaveReason.trim()} (${selectedDateStr} ${remTime} to ${returnDate} ${returnTime})`
-        }
-        // Same here: a failed write must not pass for success.
-        updatePresence(userId, fullStatus).catch(err => {
-          console.error('Realtime add presence fail:', err)
-          window.alert(`Saved to your calendar, but your availability could not be updated.\n\n${err.message || 'Please try again.'}`)
-        })
-        isCurrentlyApplied = true
-        window.dispatchEvent(new CustomEvent('presence-auto-updated', {
-          detail: { status: fullStatus }
-        }))
-      }
-
-      const newReminder = {
-        id: Date.now().toString(),
-        title: titleToSave,
-        notes: notesToSave,
-        time: remTime,
-        timeEnd: remType !== 'normal' ? returnTime : undefined,
-        date: selectedDateStr,
-        color: finalColor,
-        type: remType,
-        travelActivity: remType === 'travel' ? travelActivity.trim() : undefined,
-        travelLocation: remType === 'travel' ? travelLocation.trim() : undefined,
-        travelLat: remType === 'travel' ? (travelGeo?.lat ?? null) : undefined,
-        travelLng: remType === 'travel' ? (travelGeo?.lng ?? null) : undefined,
-        leaveType: remType === 'leave' ? leaveType : undefined,
-        leaveReason: remType === 'leave' ? leaveReason.trim() : undefined,
-        returnDate: remType !== 'normal' ? returnDate : undefined,
-        attachments: remAttachments,
-        applied: isCurrentlyApplied
-      }
-      updated = [...reminders, newReminder]
+    const previous = reminders.find(item => item.id === editingReminderId)
+    if (editingReminderId && !previous) { alert('This entry has been removed.'); return }
+    const entry = {
+      id: editingReminderId || createPresenceScheduleId(remType),
+      title: titleToSave, notes: notesToSave, time: remTime, date: selectedDateStr,
+      color: finalColor, type: remType, attachments: remAttachments,
+      timeEnd: remType !== 'normal' ? returnTime : undefined,
+      returnDate: remType !== 'normal' ? returnDate : undefined,
+      travelActivity: remType === 'travel' ? travelActivity.trim() : undefined,
+      travelLocation: remType === 'travel' ? travelLocation.trim() : undefined,
+      travelLat: remType === 'travel' ? (travelGeo?.lat ?? null) : undefined,
+      travelLng: remType === 'travel' ? (travelGeo?.lng ?? null) : undefined,
+      leaveType: remType === 'leave' ? leaveType : undefined,
+      leaveReason: remType === 'leave' ? leaveReason.trim() : undefined,
+      applied: Boolean(previous?.applied && remType !== 'normal'),
     }
-
+    const updated = previous ? reminders.map(r => r.id === previous.id ? entry : r) : [...reminders, entry]
     if (!await saveReminders(updated)) return
 
     // Reset Form
@@ -444,6 +341,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
   }
 
   const handleEditReminderClick = (r) => {
+    setSelectedDateStr(r.date)
     setEditingReminderId(r.id)
     setRemTitle(r.type === 'normal' ? r.title : '')
     setRemNotes(r.type === 'normal' ? r.notes : '')
@@ -501,6 +399,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
 
   return (
     <div className="calendar-view flex flex-col h-full">
+      {refreshError && <p role="alert" className="px-4 py-2 text-red-700">{refreshError}</p>}
       
       {/* ── HEADER ── */}
       <div className="px-4 md:px-6 lg:px-8 py-4 border-b border-slate-200 bg-white flex-shrink-0">
@@ -583,7 +482,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                     className="day-cell"
                     aria-pressed={isSelected}
                     aria-current={isToday ? 'date' : undefined}
-                    onClick={() => { setSelectedDateStr(cell.dateStr); setShowAddForm(false) }}
+                    onClick={() => { setSelectedDateStr(cell.dateStr); setEditingReminderId(null); setShowAddForm(false) }}
                   >
                     <span>{cell.day}</span>
                     <span className="day-dots">
@@ -1001,7 +900,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                             multiple 
                             onChange={handleFileChange} 
                             className="hidden" 
-                            disabled={uploadingFiles}
+                            disabled={uploadingFiles || saving}
                           />
                         </label>
                         {uploadingFiles && (
@@ -1056,7 +955,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                       </button>
                       <button
                         type="submit"
-                        disabled={uploadingFiles}
+                        disabled={uploadingFiles || saving}
                         className={`px-3 py-1 bg-green-700 hover:bg-green-800 text-white text-xs font-semibold uppercase rounded-lg shadow-sm transition-all hover:-translate-y-0.5 active:translate-y-0 ${uploadingFiles ? 'opacity-50 cursor-not-allowed' : ''}`}
                       >
                         Save
@@ -1293,18 +1192,6 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                   const id = reminderToDelete.id
                   const updated = reminders.filter(r => r.id !== id)
                   if (!await saveReminders(updated)) return
-                  // If it's active or applied, reset user status in Supabase to 'Available'
-                  if (reminderToDelete.applied) {
-                    try {
-                      await updatePresence(userId, 'Available')
-                      // Fire custom event to sync active status immediately across components
-                      window.dispatchEvent(new CustomEvent('presence-auto-updated', {
-                        detail: { status: 'Available' }
-                      }))
-                    } catch (e) {
-                      console.error('[PRESENCE-RESET] Error resetting status:', e)
-                    }
-                  }
                   setReminderToDelete(null)
                 }}
                 className="w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
@@ -1368,12 +1255,11 @@ export async function checkAndApplyScheduledPresence(userId, syncCallback, now =
     const stored = localStorage.getItem(key)
     const localReminders = stored ? JSON.parse(stored) : []
     let remoteSchedules = []
-    let remoteReadSucceeded = true
     try {
       remoteSchedules = (await getPresenceSchedules(userId)).filter(schedule => String(schedule.UserID) === String(userId))
     } catch (error) {
-      remoteReadSucceeded = false
-      console.warn('[PRESENCE-SCHEDULER] Shared schedules could not be loaded; using this device cache.', error)
+      console.warn('[PRESENCE-SCHEDULER] Will retry when schedules are available.', error)
+      return
     }
 
     const remoteIds = new Set(remoteSchedules.map(schedule => String(schedule.ID)))
@@ -1391,9 +1277,6 @@ export async function checkAndApplyScheduledPresence(userId, syncCallback, now =
       ...ordinaryReminders,
       ...legacyLocalSchedules,
       ...sharedReminders,
-      ...(!remoteReadSucceeded
-        ? localReminders.filter(reminder => reminder.shared && !remoteIds.has(String(reminder.id)))
-        : []),
     ]
     let modified = JSON.stringify(reminders) !== JSON.stringify(localReminders)
 
@@ -1441,10 +1324,11 @@ export async function checkAndApplyScheduledPresence(userId, syncCallback, now =
       .filter(r => (r.type === 'travel' || r.type === 'leave') && manilaNowStr >= windowOf(r).start && manilaNowStr < windowOf(r).end)
       .sort((a, b) => windowOf(a).start.localeCompare(windowOf(b).start))
     const activeSchedule = activeSchedules.at(-1)
-    const previousSharedScheduleWasActive = remoteReadSucceeded && localReminders.some(reminder =>
+    const previousSharedScheduleWasActive = localReminders.some(reminder =>
       reminder.shared && reminder.applied && !remoteIds.has(String(reminder.id))
     )
     const session = useStore.getState().session
+    if (session?.ID !== userId) return
     const currentUser = useStore.getState().globalData.users.find(user => String(user.ID) === String(userId))
     const currentStatus = String(session?.ID) === String(userId)
       ? session?.Status || currentUser?.Status || 'Available'

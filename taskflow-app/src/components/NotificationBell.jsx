@@ -1,6 +1,7 @@
+import { requestNotification } from '../lib/alertRoute'
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { markNotificationRead, markNotificationsRead, clearNotifications, markChatRead } from '../lib/api'
+import { markNotificationRead, markNotificationsRead, clearNotifications, markChatRead, hasUserRead } from '../lib/api'
 import { useStore } from '../store/useStore'
 
 export default function NotificationBell() {
@@ -62,8 +63,7 @@ export default function NotificationBell() {
 
   // A chat notification and the underlying chat's unread badge are two separate
   // "read" flags (Notifications.IsRead vs Comments.HiddenBy) tracking the same event.
-  // ChatModal already clears the notification when the chat is opened; this is the
-  // other direction — reading the notification clears the chat's unread badge too.
+  // ChatModal handles individual threads. Keep both flags in sync for Mark all read.
   function markChatReadForTaskIds(taskIds) {
     if (!taskIds.length) return
     const currentData = useStore.getState().globalData
@@ -71,8 +71,8 @@ export default function NotificationBell() {
       ...currentData,
       comments: currentData.comments.map(c =>
         taskIds.includes(String(c.TaskID)) &&
-        c.SenderName !== session.Name &&
-        !String(c.HiddenBy || '').includes(session.Name)
+        (c.SenderID ? c.SenderID !== session.ID : c.SenderName !== session.Name) &&
+        !hasUserRead(c.HiddenBy, session.Name)
           ? { ...c, HiddenBy: c.HiddenBy ? `${c.HiddenBy},${session.Name}` : session.Name }
           : c
       ),
@@ -81,8 +81,11 @@ export default function NotificationBell() {
   }
 
   function handleNotificationClick(notification) {
-    if (notification.Type === 'chat' && notification.TaskID) {
-      markChatReadForTaskIds([String(notification.TaskID)])
+    if (notification.Type === 'chat' || notification.Type === 'task') {
+      setOpen(false)
+      btnRef.current?.focus()
+      requestNotification(notification.ID)
+      return
     }
     if (notification.IsRead === 'FALSE') {
       markNotificationRead(notification.ID).then(() => {
@@ -106,19 +109,6 @@ export default function NotificationBell() {
     const t = setTimeout(() => setRinging(false), 1000)
     return () => clearTimeout(t)
   }, [notifyPulse])
-
-  // Viewing the list counts as reading it — clears the red-dot badge as soon as
-  // the dropdown is open, without requiring a click on every single item. Any
-  // unread chat notifications cascade into clearing their chat's unread badge too.
-  useEffect(() => {
-    if (!open || unread.length === 0) return
-    const chatTaskIds = [...new Set(
-      unread.filter(n => n.Type === 'chat' && n.TaskID).map(n => String(n.TaskID))
-    )]
-    markChatReadForTaskIds(chatTaskIds)
-    markAllRead()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
 
   // ── Close on outside click ───────────────────────────────────
   useEffect(() => {
@@ -156,6 +146,12 @@ export default function NotificationBell() {
     setOpen(true)
   }
 
+  useEffect(() => {
+    const show = () => { if (btnRef.current?.getClientRects().length) openDropdown() }
+    window.addEventListener('open-inbox', show)
+    return () => window.removeEventListener('open-inbox', show)
+  }, [])
+
   async function markAllRead() {
     await markNotificationsRead(session.ID)
     const current = useStore.getState().globalData
@@ -164,6 +160,8 @@ export default function NotificationBell() {
 
   async function handleMarkAllRead() {
     setBusy(true)
+    const chatIds = unread.filter(n => n.Type === 'chat' && n.TaskID).map(n => String(n.TaskID))
+    markChatReadForTaskIds([...new Set(chatIds)])
     await markAllRead()
     setBusy(false)
   }
@@ -281,10 +279,10 @@ export default function NotificationBell() {
                 </div>
               )
               : filteredNotifications.map(n => (
-                <div
+                <button type="button"
                   key={n.ID}
                   onClick={() => handleNotificationClick(n)}
-                  className={`px-4 py-3 text-sm cursor-pointer border-l-[3px] transition-colors ${
+                  className={`block w-full text-left px-4 py-3 text-sm cursor-pointer border-l-[3px] transition-colors ${
                     n.IsRead === 'FALSE'
                       ? 'bg-green-50/60 border-l-green-600 hover:bg-green-50'
                       : 'border-l-transparent hover:bg-slate-50'
@@ -299,7 +297,7 @@ export default function NotificationBell() {
                       <p className="text-slate-400 text-[11px] mt-1">{formatDate(n.CreatedAt)}</p>
                     </div>
                   </div>
-                </div>
+                </button>
               ))
             }
           </div>

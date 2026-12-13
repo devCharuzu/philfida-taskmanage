@@ -1,3 +1,4 @@
+import { unitAssignments } from '../lib/unitAssignments'
 import DialogSurface from '../components/DialogSurface'
 import PersonnelStatusPanel from '../components/PersonnelStatusPanel'
 import { useState, useEffect } from 'react'
@@ -30,7 +31,7 @@ export default function UnitHeadPage() {
   const { sync }   = useSync()
 
   const [tab,          setTab]         = useState('my-tasks')
-  const [monitorFilter, setMonitorFilter] = useState('director-assigned')
+  const [monitorFilter, setMonitorFilter] = useState('director')
   const [filterSearch, setFilterSearch]   = useState('')
   const [chat,         setChat]        = useState(null)
   const [lightboxFile, setLightboxFile]= useState(null)
@@ -129,55 +130,8 @@ export default function UnitHeadPage() {
     })
     .slice().reverse()
 
-  // Separate unit tasks by assignment source using history
-  const directorAssignedTasks = unitTasks.filter(t => {
-    const taskHistory = globalData.history.filter(h => String(h.TaskID) === String(t.TaskID))
-    const dispatchedEntry = taskHistory.find(h => h.Action === 'Dispatched')
-    if (!dispatchedEntry) return false
-
-    const actor = dispatchedEntry.ActorID && globalData.users.find(u => String(u.ID) === String(dispatchedEntry.ActorID))
-    if (actor) return actor.Role === 'Director'
-
-    // Check if actor is Director or contains 'Director'
-    const actorIsDirector = dispatchedEntry.Actor === 'Director' ||
-      dispatchedEntry.Actor?.toLowerCase().includes('director')
-
-    // Also check if the actor is a user with Director role
-    const actorUser = globalData.users.find(u => u.Name === dispatchedEntry.Actor || u.ID === dispatchedEntry.Actor)
-    const actorHasDirectorRole = actorUser?.Role === 'Director'
-
-    return actorIsDirector || actorHasDirectorRole
-  })
-
-  const unitHeadAssignedTasks = unitTasks.filter(t => {
-    const taskHistory = globalData.history.filter(h => String(h.TaskID) === String(t.TaskID))
-    const dispatchedEntry = taskHistory.find(h => h.Action === 'Dispatched')
-    if (!dispatchedEntry) return false
-
-    const actor = dispatchedEntry.ActorID && globalData.users.find(u => String(u.ID) === String(dispatchedEntry.ActorID))
-    if (actor) return actor.Role === 'Unit Head'
-
-    // Check if actor matches current user (unit head)
-    const isUnitHead = dispatchedEntry.Actor === session?.Name ||
-      dispatchedEntry.Actor === session?.ID ||
-      (session?.Name && dispatchedEntry.Actor?.toLowerCase() === session?.Name?.toLowerCase())
-
-    // Also check if the actor is a user with Unit Head role (if that role exists)
-    const actorUser = globalData.users.find(u => u.Name === dispatchedEntry.Actor || u.ID === dispatchedEntry.Actor)
-    const actorHasUnitHeadRole = actorUser?.Role === 'Unit Head'
-
-    return isUnitHead || actorHasUnitHeadRole
-  })
-
-  // Fallback for tasks without Dispatched history - classify as unit head assigned by default
-  const unassignedTasks = unitTasks.filter(t => {
-    const taskHistory = globalData.history.filter(h => String(h.TaskID) === String(t.TaskID))
-    const dispatchedEntry = taskHistory.find(h => h.Action === 'Dispatched')
-    return !dispatchedEntry
-  })
-
-  // Add unassigned tasks to unit head assigned tasks as fallback
-  const finalUnitHeadAssignedTasks = [...unitHeadAssignedTasks, ...unassignedTasks]
+  const groups = unitAssignments(unitTasks, globalData, session)
+  const sources = { director: 'From director', records: 'Records', mine: 'My dispatches', other: 'Other' }
 
   async function handleStatusUpdate(taskId, status) {
     setLoadingTask(taskId)
@@ -191,8 +145,8 @@ export default function UnitHeadPage() {
   }
 
   const [personalSearch, setPersonalSearch] = useState('')
-  const fromDirector = monitorFilter === 'director-assigned'
-  const sourceTasks = fromDirector ? directorAssignedTasks : finalUnitHeadAssignedTasks
+  const mine = monitorFilter === 'mine'
+  const sourceTasks = groups[monitorFilter]
   const openChat = task => setChat({ taskId: task.TaskID, taskTitle: task.Title })
   const availability = <PersonnelStatusPanel users={unitEmployees} />
 
@@ -210,14 +164,18 @@ export default function UnitHeadPage() {
         )}
         {tab === 'monitor' && (
           <div className="work-page">
-            <TaskHeading title="Unit monitor" onDispatch={() => { setMonitorFilter('my-assigned'); setDrawerOpen(true) }}>{availability}</TaskHeading>
+            <TaskHeading title="Unit monitor" onDispatch={() => { setMonitorFilter('mine'); setDrawerOpen(true) }}>{availability}</TaskHeading>
             <div className="work-source" role="group" aria-label="Assignment source">
-              <button aria-pressed={fromDirector} onClick={() => setMonitorFilter('director-assigned')}>From director ({directorAssignedTasks.length})</button>
-              <button aria-pressed={!fromDirector} onClick={() => setMonitorFilter('my-assigned')}>My dispatches ({finalUnitHeadAssignedTasks.length})</button>
+              {Object.entries(sources).map(([key, label]) =>
+                (key !== 'other' || groups.other.length > 0 || monitorFilter === key) &&
+                <button key={key} aria-pressed={monitorFilter === key} onClick={() => setMonitorFilter(key)}>
+                  {label} ({groups[key].length})
+                </button>
+              )}
             </div>
             <TaskBrowser unitMonitor tasks={sourceTasks} search={filterSearch} setSearch={setFilterSearch}
               session={session} data={globalData}
-              onEdit={fromDirector ? undefined : setEditTask} onFile={setLightboxFile} onChat={fromDirector ? undefined : openChat} />
+              onEdit={mine ? setEditTask : undefined} onFile={setLightboxFile} onChat={mine ? openChat : undefined} />
           </div>
         )}
 

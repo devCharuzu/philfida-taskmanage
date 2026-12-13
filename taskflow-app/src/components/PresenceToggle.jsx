@@ -435,10 +435,14 @@ function UpcomingSchedules({ userId }) {
       }
     }
     load()
+    const interval = setInterval(load, 15000)
+    window.addEventListener('taskflow-sync', load)
     window.addEventListener('storage', load)
     window.addEventListener('presence-reminders-changed', load)
     return () => {
       active = false
+      clearInterval(interval)
+      window.removeEventListener('taskflow-sync', load)
       window.removeEventListener('storage', load)
       window.removeEventListener('presence-reminders-changed', load)
     }

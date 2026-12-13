@@ -6,4 +6,11 @@ dist
 
 backups
 tests
+qa
 supabase
+
+android
+firebase-test
+*.jks
+*.keystore
+*.apk

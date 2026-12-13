@@ -1,23 +1,11 @@
+import { GOOGLE_REQUEST, completeGoogle, submitAccount, takeGoogleRequest } from './enrollment'
+import { activeSchedule, taskDeadline } from './calendar'
+import { staffFilePath } from './staffFetch'
+import { Browser } from '@capacitor/browser'
+import { android, pilot, site, callback } from './platform'
+import { credentials, storeAccess, forgetAccess, flushRevocations } from './access'
 import { supabase } from './supabase'
 import { useStore } from '../store/useStore'
-
-const UNITS = [
-  'Administrative and Management Unit',
-  'Planning Unit',
-  'Regulatory Unit',
-  'Technical Assistance Unit',
-  'Research Unit',
-]
-
-const OFFICES = [
-  'Office of the Director General',
-  'Administrative Division',
-  'Finance Division',
-  'Planning Division',
-  'Research & Development',
-  'Operations Division',
-  'Regional Office',
-]
 
 const REGIONS = [
   'Region I',
@@ -32,9 +20,10 @@ const REGIONS = [
   'Region XIII',
 ]
 
-export { UNITS, OFFICES, REGIONS }
+export { UNITS, OFFICES } from './staffLocations'
+export { REGIONS }
 
-const MISSING_PRESENCE_SCHEDULE_RPC_MESSAGE = 'Shared schedule database update is missing. Apply migration 20261013040000_shared_presence_schedules.sql, then retry after the schema cache reloads.'
+const MISSING_PRESENCE_SCHEDULE_RPC_MESSAGE = 'Shared schedule database update is missing. Apply migration 20261013040000_shared_presence_schedules.sql and the TaskFlow Android migration, then retry after the schema cache reloads.'
 
 function isMissingPresenceScheduleRpc(error) {
   return error?.code === 'PGRST202'
@@ -51,10 +40,7 @@ function normalizePresenceScheduleError(error) {
 
 async function getSharedPresenceSchedules(userId) {
   if (!userId) return []
-  const { data, error } = await supabase.rpc('user_get_presence_schedules', {
-    p_user_id: String(userId),
-    p_verify_password: useStore.getState().session?.Password || '',
-  })
+  const { data, error } = await staffRequest('schedules')
   if (error) {
     // Let app pages continue to load before the local migration has been
     // applied; schedule writes still report a clear error until then.
@@ -72,11 +58,10 @@ export async function uploadFiles(fileList) {
     Array.from(fileList).map(async (file) => {
       // Validate file size — reject files over 50 MB (L8 fix)
       if (file.size > 50 * 1024 * 1024) throw new Error(`File "${file.name}" exceeds 50 MB limit.`)
-      const ext = file.name.split('.').pop()
-      const path = `uploads/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`
+      const path = staffFilePath(useStore.getState().session?.ID, file, pilot)
       const { error } = await supabase.storage
         .from('taskflow-files')
-        .upload(path, file, { upsert: true })
+        .upload(path, file, { upsert: false })
       if (error) throw error
       // Store the path itself; generate signed URLs on read via getSignedUrl()
       return path
@@ -107,164 +92,62 @@ export async function getAllUsers() {
   return data
 }
 
-// C2/C3 FIX: Authenticate a single user by ID — never exposes other users' data.
-// Returns the matching user or null; password comparison happens here so the
-// full user list is never sent to the client during login.
-export async function loginUser(userId, password, region) {
-  // Verified inside the database by login_user() (SECURITY DEFINER). This used
-  // to SELECT * and compare Password in the browser, which required the anon
-  // role to be able to read the password column — and since the anon key ships
-  // in the client bundle, that made every account's plaintext password
-  // world-readable over the REST API. See SECURITY-lock-passwords.sql.
-  const { data, error } = await supabase.rpc('login_user', {
-    p_id: String(userId).trim(),
-    p_password: password,
-    p_region: region || null,
-  })
-
-  if (error) {
-    console.error('loginUser failed:', error.message)
-    return { error: 'invalid_credentials' }
-  }
-
-  const row = Array.isArray(data) ? data[0] : data
-  if (!row) return { error: 'invalid_credentials' }
-  if (row.login_error) return { error: row.login_error }
-
-  const { login_error, ...user } = row
-  // Manual Personnel-ID sessions still need the password to authorise the
-  // director RPCs, which have no JWT to verify against. It is held only in this
-  // user's own browser and is never read back from the server.
-  return { user: { ...user, Password: password } }
+function staffRequest(action, input = {}) {
+  return supabase.rpc('taskflow_session', { p_token: credentials(), p_action: action, p_input: input })
 }
 
-// Registration is silent otherwise — the Director only finds a pending
-// signup if they happen to open the Pending tab. Best-effort: a failure here
-// must never block registration itself.
-async function notifyDirectorsOfRegion(region, message) {
+export async function staffAction(action, input) {
+  const { data, error } = await staffRequest(action, input)
+  if (error) throw error
+  return data
+}
+
+async function startSession(id, password, region) {
+  const { data, error } = await supabase.rpc('taskflow_login', {
+    p_id: id, p_password: password, p_region: region,
+  })
+  if (error) throw Error('Staff sign-in is unavailable. Please try again or contact support.')
+  if (data.error) return data
+  if (credentials()) await forgetAccess()
+  await storeAccess(data)
+  void flushRevocations(supabase).catch(() => {})
   try {
-    const { data: directors } = await supabase
-      .from('Users')
-      .select('ID')
-      .eq('Role', 'Director')
-      .eq('Region', region)
-    if (directors?.length) {
-      await Promise.all(directors.map(d => createNotification(d.ID, message, 'info', '')))
+    const user = await staffAction('profile')
+    if (user?.AccountStatus !== 'Active' || user.authMethod !== (id === null ? 'google' : 'manual')) {
+      throw Error('Account verification failed.')
     }
-  } catch (e) {
-    console.warn('notifyDirectorsOfRegion failed', e)
-  }
-}
-
-/** Enter ID, no password — used by the login page's "check my status" link.
- *  Deliberately coarse (active vs not) so an unauthenticated caller can't use
- *  it to enumerate which employee IDs exist or their exact account state. */
-export async function checkAccountStatus(idOrEmail) {
-  const input = (idOrEmail || '').trim()
-  if (!input) return 'inactive'
-  // Google users only know their email — their ID is an auth UUID they never
-  // see. Anything with '@' is treated as an email lookup instead.
-  const query = supabase.from('Users').select('AccountStatus')
-  const { data: user } = input.includes('@')
-    ? await query.ilike('Email', input.toLowerCase()).maybeSingle()
-    : await query.eq('ID', input).maybeSingle()
-  return user?.AccountStatus === 'Active' ? 'active' : 'inactive'
-}
-
-/** Availability of the approving Director for a region — shown to users at
- *  registration/pending-login so they know whether approval is likely soon.
- *  Anon-readable by design (Users has an anon SELECT policy); exposes only
- *  name + coarse status. */
-export async function getDirectorAvailability(region) {
-  try {
-    const { data } = await supabase
-      .from('Users')
-      .select('Name, Status')
-      .eq('Role', 'Director')
-      .eq('Region', region)
-      .eq('AccountStatus', 'Active')
-      .limit(1)
-    if (!data?.length) return null
-    const raw = data[0].Status || 'Available'
-    const status = raw.startsWith('Official Travel') ? 'Official Travel'
-      : raw.startsWith('On Leave') ? 'On Leave'
-      : 'Available'
-    return { name: data[0].Name, status }
-  } catch {
-    return null
-  }
-}
-
-export async function registerUser({ id, name, email = '', unit, role, pass, region }) {
-  const normEmail = (email || '').trim().toLowerCase()
-
-  // Email is optional (no SMTP feature depends on it anymore), but if given
-  // it must still be unique: handleGoogleCallback() looks users up by email
-  // with maybeSingle(), which errors outright if two rows match — a duplicate
-  // here would break Google sign-in for both accounts. Skipped entirely when
-  // no email is provided, since empty values shouldn't collide with each other.
-  if (normEmail) {
-    const { data: emailTaken } = await supabase
-      .from('Users').select('ID').ilike('Email', normEmail).maybeSingle()
-    if (emailTaken) return 'EXISTS'
-  }
-
-  const { error } = await supabase.from('Users').insert({
-    ID: id,
-    Name: name,
-    Email: normEmail || null,
-    Office: unit,
-    Unit: unit,
-    Role: role,
-    Password: pass,
-    Region: region || 'Region I',
-    ProfilePic: '',
-    Status: 'Available',
-    AccountStatus: 'Pending',
-  })
-  if (error) {
-    if (error.code === '23505') return 'EXISTS'
+    return { user }
+  } catch (error) {
+    await forgetAccess()
+    void flushRevocations(supabase).catch(() => {})
     throw error
   }
-  await notifyDirectorsOfRegion(region || 'Region I', `🆕 New account pending approval: ${name} (ID: ${id})`)
-  return 'SUCCESS'
+}
+
+export async function loginUser(userId, password, region) {
+  // A previous Google login must never authorize a manual director action.
+  googleRequests().removeItem(GOOGLE_REQUEST)
+  const { error } = await supabase.auth.signOut({ scope: 'local' })
+  if (error) throw Error('Could not close the previous sign-in. Please reconnect and try again.')
+  return startSession(String(userId).trim(), password, region || null)
+}
+
+export function registerUser(details) {
+  return submitAccount(supabase, details)
 }
 
 /** True when Supabase Auth has a JWT (e.g. Google). Manual Personnel-ID login has no Auth session — director actions need RPC + password. */
 export async function hasSupabaseAuthSession() {
   const { data: { session } } = await supabase.auth.getSession()
-  return !!(session?.user)
+  return useStore.getState().session?.authMethod === 'google' && !!session?.user
 }
 
 export async function updateUserAccountStatus(userId, status, actorDirectorId, directorPassword = '') {
-  const { error } = await supabase.rpc('director_set_account_status', {
-    p_director_id: actorDirectorId,
-    p_director_password: directorPassword || null,
-    p_target_user_id: userId,
-    p_account_status: status,
-  })
-  if (error) throw error
-
-  // In-app notice waiting for them next time they log in. Doesn't reach them
-  // before that (no email/push wired — needs an email provider + Edge
-  // Function this project doesn't have yet), but closes the loop the moment
-  // they do check back, instead of a silent status flip.
-  if (status === 'Active') {
-    await createNotification(userId, '✅ Your account has been approved. You can now log in.', 'info', '')
-  } else if (status === 'Deactivated') {
-    await createNotification(userId, '⛔ Your account access has changed. Contact your Director for details.', 'info', '')
-  }
+  return staffAction('account-status', { userId, status, confirm: directorPassword })
 }
 
-export async function updateUserRole(userId, role, unit, actorDirectorId, directorPassword = '') {
-  const { error } = await supabase.rpc('director_update_user_role', {
-    p_director_id: actorDirectorId,
-    p_director_password: directorPassword || null,
-    p_target_user_id: userId,
-    p_role: role,
-    p_unit: unit || '',
-  })
-  if (error) throw error
+export async function updateUserRole(userId, role, unit, actorDirectorId, directorPassword = '', details = {}) {
+  return staffAction('account-edit', { ...details, userId, role, unit, confirm: directorPassword })
 }
 
 
@@ -289,7 +172,7 @@ export async function getData(userId, region = 'Region I') {
 
   return {
     tasks:         tasks.data         || [],
-    users:         users.data         || [],
+    users:         scheduledRoster(users.data || [], availability || []),
     comments:      comments.data      || [],
     notifications: notifications.data || [],
     history:       history.data       || [],
@@ -297,25 +180,42 @@ export async function getData(userId, region = 'Region I') {
   }
 }
 
+// A dispatcher's view must reflect an active window even if the employee's
+// phone is offline. The owner still persists the transition on the next sync.
+function scheduledRoster(users, schedules) {
+  const byUser = new Map()
+  for (const row of schedules) {
+    if (!byUser.has(row.UserID)) byUser.set(row.UserID, [])
+    byUser.get(row.UserID).push(row)
+  }
+  return users.map(user => {
+    const entries = byUser.get(user.ID)
+    if (!entries) return user
+    const active = activeSchedule(entries)
+    if (!active) {
+      const matches = entries.some(row => user.Status?.includes(`(${row.StartDate} to ${row.EndDate})`))
+      return matches ? { ...user, Status: 'Available' } : user
+    }
+    const dateRange = `${active.StartDate} to ${active.EndDate}`
+    const Status = active.Type === 'travel' ? buildTravelStatus({
+      activity: active.TravelActivity, location: active.TravelLocation, dateRange,
+      filePath: active.Attachments?.split('|')[0], lat: active.TravelLat, lng: active.TravelLng,
+    }) : `On Leave — ${active.LeaveType}: ${active.LeaveReason} (${dateRange})`
+    return { ...user, Status }
+  })
+}
+
 export async function getPresenceSchedules(userId) {
   return getSharedPresenceSchedules(userId)
 }
 
 export async function savePresenceSchedule(userId, schedule) {
-  const { error } = await supabase.rpc('user_save_presence_schedule', {
-    p_user_id: String(userId),
-    p_verify_password: useStore.getState().session?.Password || '',
-    p_schedule: schedule,
-  })
+  const { error } = await staffRequest('save-schedule', { schedule })
   if (error) throw normalizePresenceScheduleError(error)
 }
 
 export async function cancelPresenceSchedule(userId, scheduleId = null) {
-  const { error } = await supabase.rpc('user_cancel_presence_schedule', {
-    p_user_id: String(userId),
-    p_verify_password: useStore.getState().session?.Password || '',
-    p_schedule_id: scheduleId == null ? null : String(scheduleId),
-  })
+  const { error } = await staffRequest('cancel-schedule', { scheduleId })
   if (error) throw normalizePresenceScheduleError(error)
 }
 
@@ -324,7 +224,7 @@ async function refreshGlobalDataForCurrentSession() {
     const session = useStore.getState().session
     if (!session?.ID) return
     const data = await getData(session.ID, session.Region || 'Region I')
-    if (data) useStore.getState().setGlobalData(data)
+    if (data && useStore.getState().session?.ID === session.ID) useStore.getState().setGlobalData(data)
   } catch (e) {
     console.warn('refreshGlobalDataForCurrentSession failed', e)
   }
@@ -369,7 +269,7 @@ export async function createTasks({ recipients = [], title, instructions, priori
     TaskID: makeTaskId(), EmployeeID: recipient.empId, EmployeeName: recipient.empName,
     Title: title, Instructions: instructions,
     FileLink: fileUrl, Status: 'Assigned',
-    Archived: 'FALSE', Deadline: deadline || null,
+    Archived: 'FALSE', Deadline: taskDeadline(deadline),
     Priority: priority || 'Normal', Category: category || 'General',
     PriorityFlags: priorityFlags || [],
     PurposeCheckboxes: purposeCheckboxes || [],
@@ -405,11 +305,9 @@ export async function createTask({ empId, empName, ...taskDetails }) {
 }
 
 export async function editTask({ taskId, title, instructions, priority, category, deadline, files }) {
-  const updates = { Title: title, Instructions: instructions, Priority: priority, Category: category, Deadline: deadline || null }
+  const updates = { Title: title, Instructions: instructions, Priority: priority, Category: category, Deadline: taskDeadline(deadline) }
   if (files?.length) updates.FileLink = await uploadFiles(files)
-  const { error } = await supabase.from('Tasks').update(updates).eq('TaskID', taskId)
-  if (error) throw error
-  // History logged externally with actor name
+  return staffAction('task-edit', { taskId, updates })
 }
 
 export async function setTaskStatus(taskId, status, actorName = '', actorId = null) {
@@ -474,10 +372,7 @@ export async function setTaskStatus(taskId, status, actorName = '', actorId = nu
 }
 
 export async function toggleArchive(taskId, archived) {
-  const { error } = await supabase.from('Tasks')
-    .update({ Archived: archived ? 'TRUE' : 'FALSE' })
-    .eq('TaskID', taskId)
-  if (error) throw error
+  return staffAction('task-archive', { ids: [taskId], archived })
 }
 
 // ── COMMENTS ───────────────────────────────────────────────
@@ -531,9 +426,7 @@ export async function addComment({ taskId, sender, message, files }) {
     const session = useStore.getState().session
     const currentUserId = session?.ID
 
-    const senderNorm = String(sender || '').trim().toLowerCase()
-    const employeeNameNorm = String(task.EmployeeName || '').trim().toLowerCase()
-    const isEmployeeSender = senderNorm === employeeNameNorm
+    const isEmployeeSender = String(task.EmployeeID) === String(currentUserId)
 
     if (isEmployeeSender) {
       // Receiver (Employee) sent a comment -> notify the task sender (dispatcher)
@@ -556,10 +449,10 @@ export async function createNotification(userId, message, type = 'info', taskId 
   // matches no row and fails the constraint, unlike NULL. Every non-task
   // notification (director-registration alert, approval notice) was silently
   // failing this insert until now; the caller only saw a swallowed error.
-  const { data, error } = await supabase.from('Notifications').insert({
-    UserID: String(userId), Message: message, Type: type,
-    IsRead: 'FALSE', CreatedAt: new Date().toISOString(), TaskID: taskId ? String(taskId) : null,
-  }).select('ID').single()
+  const note = { UserID: String(userId), Message: message, Type: type, TaskID: taskId ? String(taskId) : null }
+  const { data, error } = type === 'task' || type === 'chat'
+    ? await staffRequest('notify', note)
+    : await supabase.from('Notifications').insert(note).select('ID').single()
   if (error) { console.error('createNotification failed:', error.message); return }
   deliverPush(data?.ID)
 }
@@ -572,16 +465,7 @@ export const canSendAnnouncements = (role) => ANNOUNCEMENT_SENDER_ROLES.includes
  *  database — see announcements.sql. Returns the new announcement id. */
 export async function createAnnouncement({ senderId, title, body, files, expiresAt, recipientIds }) {
   const fileLink = files?.length ? await uploadFiles(files) : ''
-  const { data, error } = await supabase.rpc('create_announcement', {
-    p_sender_id: String(senderId),
-    p_title: title,
-    p_body: body || '',
-    p_file_link: fileLink,
-    p_expires_at: expiresAt || null,
-    p_recipients: recipientIds,
-  })
-  if (error) throw error
-  return data
+  return staffAction('announce', { title, body, fileLink, expiresAt: expiresAt || null, recipientIds })
 }
 
 /** Announcements addressed to this user that are still live.
@@ -593,7 +477,7 @@ export async function getMyAnnouncements(userId) {
     .from('AnnouncementRecipients')
     .select('ID, AnnouncementID, IsRead, Dismissed, Archived, Announcements(*)')
     .eq('UserID', String(userId))
-  if (error) { console.warn('getMyAnnouncements failed:', error.message); return [] }
+  if (error) throw error
   const now = Date.now()
   return (data || [])
     .filter(r => r.Announcements)
@@ -617,7 +501,7 @@ export async function getSentAnnouncements(senderId) {
     .select('*, AnnouncementRecipients(UserID, IsRead)')
     .eq('SenderID', String(senderId))
     .order('CreatedAt', { ascending: false })
-  if (error) { console.warn('getSentAnnouncements failed:', error.message); return [] }
+  if (error) throw error
   return (data || []).map(a => ({
     ...a,
     archived: String(a.Archived).toUpperCase() === 'TRUE',
@@ -627,57 +511,48 @@ export async function getSentAnnouncements(senderId) {
 }
 
 export async function setAnnouncementState(announcementId, userId, { isRead, dismissed, archived } = {}) {
-  const { error } = await supabase.rpc('set_announcement_state', {
-    p_announcement_id: announcementId,
-    p_user_id: String(userId),
-    p_is_read:   isRead   === undefined ? null : !!isRead,
-    p_dismissed: dismissed === undefined ? null : !!dismissed,
-    p_archived:  archived  === undefined ? null : !!archived,
-  })
-  if (error) throw error
+  return staffAction('notice-state', { id: announcementId, isRead, dismissed, archived })
 }
 
 export async function archiveAnnouncement(announcementId, senderId, archived) {
-  const { error } = await supabase.rpc('archive_announcement', {
-    p_announcement_id: announcementId,
-    p_sender_id: String(senderId),
-    p_archived: !!archived,
-  })
-  if (error) throw error
+  return staffAction('notice-archive', { id: announcementId, archived })
 }
 
 // ── PUSH SUBSCRIPTIONS ─────────────────────────────────────
-/** Stores this device's push subscription so the sender's browser can reach it
- *  even when the recipient's browser is closed. See push-subscriptions.sql. */
-export async function savePushSubscription(userId, subscription) {
-  const keys = subscription?.keys || {}
-  if (!userId || !subscription?.endpoint || !keys.p256dh || !keys.auth) return
-  const { error } = await supabase.rpc('save_push_subscription', {
-    p_user_id: String(userId),
-    p_endpoint: subscription.endpoint,
-    p_p256dh: keys.p256dh,
-    p_auth: keys.auth,
-    p_user_agent: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 300) : '',
+// The database derives the owner from the validated staff session.
+export async function savePushSubscription(subscription) {
+  if (pilot || !credentials() || !subscription?.endpoint || !subscription.keys) return false
+  const { error } = await supabase.rpc('taskflow_web_subscription', {
+    p_token: credentials(), p_endpoint: subscription.endpoint, p_keys: subscription.keys,
   })
-  if (error) console.warn('savePushSubscription failed:', error.message)
+  return !error
 }
 
 export async function removePushSubscription(endpoint) {
-  if (!endpoint) return
-  const { error } = await supabase.rpc('delete_push_subscription', { p_endpoint: endpoint })
-  if (error) console.warn('removePushSubscription failed:', error.message)
+  if (pilot || !endpoint || !credentials()) return
+  const { error } = await supabase.rpc('taskflow_web_subscription', {
+    p_token: credentials(), p_endpoint: endpoint, p_keys: null,
+  })
+  if (error) throw Error('Could not remove the browser subscription. Please retry.')
 }
 
-/** Asks the serverless function to deliver an already-created notification to
- *  the recipient's devices. Fire-and-forget: push is an enhancement, so a
- *  failure here must never surface to the user or block the calling action. */
+// This request is optional. The inbox and Android queue are already committed.
 function deliverPush(notificationId) {
-  if (notificationId == null || typeof fetch === 'undefined') return
-  fetch('/api/push-send', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+  const token = credentials()
+  if (pilot || !import.meta.env.VITE_VAPID_PUBLIC_KEY || !token || notificationId == null || typeof fetch === 'undefined') return
+  fetch(site + '/api/push-send', {
+    method: 'POST', redirect: 'error',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify({ notificationId }),
   }).catch(() => {})
+}
+
+// A web push may be older than the 20 most recent inbox entries.
+export async function getInboxNotification(userId, id) {
+  const { data, error } = await supabase.from('Notifications').select('ID,UserID,TaskID,Type,IsRead')
+    .eq('UserID', userId).eq('ID', id).maybeSingle()
+  if (error) throw error
+  return data
 }
 
 export async function markNotificationsRead(userId) {
@@ -704,33 +579,11 @@ export async function deleteNotification(notifId) {
 
 // ── PRESENCE ───────────────────────────────────────────────
 
-// Profile updates use SECURITY DEFINER RPC: Users.ID ≠ auth.uid(); manual login uses anon.
-export async function updateProfile(userId, {
-  name,
-  designation,
-  email,
-  unit,
-  password,
-  profilePic,
-  sessionPassword,
-}) {
-  const rpcArgs = {
-    p_user_id: userId,
-    p_verify_password: sessionPassword ?? '',
-    p_name: name !== undefined ? name : null,
-    p_designation: designation !== undefined ? designation : null,
-    p_email: email !== undefined ? email : null,
-    p_unit: unit !== undefined ? unit : null,
-    p_new_password:
-      password !== undefined && password !== null && String(password).trim() !== ''
-        ? String(password).trim()
-        : null,
-    p_profile_pic: profilePic !== undefined ? profilePic : null,
+export async function updateProfile(userId, changes) {
+  await staffAction('edit', changes)
+  if (!changes.password && changes.email === useStore.getState().session?.Email) {
+    await refreshGlobalDataForCurrentSession()
   }
-
-  const { error } = await supabase.rpc('user_update_own_profile', rpcArgs)
-  if (error) throw error
-  await refreshGlobalDataForCurrentSession()
 }
 
 // Presence strings carry trailing machine-readable markers appended to the
@@ -766,13 +619,7 @@ export function parseStatusGeo(status) {
 }
 
 export async function updatePresence(userId, status) {
-  // Manual login users (anon) cannot update public.Users directly due to RLS,
-  // so this goes through the SECURITY DEFINER RPC.
-  const { error } = await supabase.rpc('user_update_status', {
-    p_user_id: userId,
-    p_status: status,
-    p_verify_password: useStore.getState().session?.Password || ''
-  })
+  const { error } = await staffRequest('status', { status })
 
   if (error) {
     // Do NOT update the local store here. This previously fell through and
@@ -807,15 +654,10 @@ export function getPriorityClass(priority) {
 /** Unsends one of your own messages for everyone in the thread. The row stays
  *  as a tombstone (Unsent=true, Message cleared) so both sides keep a
  *  "... unsent a message" placeholder rather than having text silently vanish.
- *  Ownership is re-checked server-side by the unsend_comment RPC — the client
+ *  Ownership is re-checked server-side by the session RPC — the client
  *  only decides whether to *offer* the action. See unsend-comment-rpc.sql. */
 export async function unsendComment(commentId, userId, senderName) {
-  const { error } = await supabase.rpc('unsend_comment', {
-    p_comment_id: commentId,
-    p_user_id: userId ? String(userId) : null,
-    p_sender_name: senderName,
-  })
-  if (error) throw error
+  return staffAction('unsend', { commentId })
 }
 
 export function hasUserRead(hiddenBy, sessionName) {
@@ -824,10 +666,10 @@ export function hasUserRead(hiddenBy, sessionName) {
   return String(hiddenBy || '').split(',').some((entry) => entry.trim() === name)
 }
 
-export function getUnreadCommentCount(comments, taskId, sessionName) {
+export function getUnreadCommentCount(comments, taskId, sessionName, sessionId) {
   return comments.filter(c =>
     String(c.TaskID) === String(taskId) &&
-    c.SenderName !== sessionName &&
+    (c.SenderID && sessionId ? String(c.SenderID) !== String(sessionId) : c.SenderName !== sessionName) &&
     !c.Unsent &&
     !hasUserRead(c.HiddenBy, sessionName)
   ).length
@@ -835,28 +677,19 @@ export function getUnreadCommentCount(comments, taskId, sessionName) {
 
 // ── DELETE TASK PERMANENTLY ────────────────────────────────
 export async function deleteTask(taskId) {
-  // Delete comments first (foreign key)
-  await supabase.from('Comments').delete().eq('TaskID', taskId)
-  await supabase.from('Notifications').delete().eq('TaskID', taskId)
-  const { error } = await supabase.from('Tasks').delete().eq('TaskID', taskId)
-  if (error) throw error
+  return deleteTasks([taskId])
 }
 
 export async function deleteTasks(taskIds) {
-  await Promise.all(taskIds.map(id => deleteTask(id)))
+  return staffAction('task-delete', { ids: taskIds })
 }
 
 export async function restoreTasks(taskIds) {
-  await Promise.all(taskIds.map(id => toggleArchive(id, false)))
+  return staffAction('task-archive', { ids: taskIds, archived: false })
 }
 
 export async function deleteUser(userId, actorDirectorId, directorPassword = '') {
-  const { error } = await supabase.rpc('director_delete_user', {
-    p_director_id: actorDirectorId,
-    p_director_password: directorPassword || null,
-    p_target_user_id: userId,
-  })
-  if (error) throw error
+  return staffAction('account-delete', { userId, confirm: directorPassword })
 }
 
 export async function clearNotifications(userId) {
@@ -872,112 +705,35 @@ export async function markChatRead(taskId, sessionName) {
   if (error) console.error('markChatRead failed:', error.message)
 }
 // ── GOOGLE AUTH ────────────────────────────────────────────────
-export async function signInWithGoogle() {
-  // Do not call signOut() here: it clears the PKCE code_verifier from storage and can cause
-  // "OAuth state not found or expired" when combined with Strict Mode or slow redirects.
-  // Account switching is handled with prompt=select_account on the authorize URL.
+const googleRequests = () => android ? localStorage : sessionStorage
 
-  const redirectTo =
-    typeof window !== 'undefined'
-      ? window.location.origin
-      : ''
-
-  console.debug('[auth] signInWithGoogle redirectTo', redirectTo)
-
-  // Get the OAuth URL from Supabase
+export async function signInWithGoogle(region) {
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo,
-      skipBrowserRedirect: true, // add prompt on the URL below (Google account picker)
+      redirectTo: android ? callback : window.location.origin + '/',
+      skipBrowserRedirect: true,
+      queryParams: { prompt: 'select_account' },
     },
   })
-  // #region agent log
-  {
-    let oauthHost = null
-    let redirectToParam = null
-    let googleOAuthRedirectHost = null
-    try {
-      if (data?.url) {
-        const parsed = new URL(data.url)
-        oauthHost = parsed.host
-        redirectToParam = parsed.searchParams.get('redirect_to')
-        const ru = parsed.searchParams.get('redirect_uri')
-        if (ru) googleOAuthRedirectHost = new URL(decodeURIComponent(ru)).host
-      }
-    } catch (_) {}
-  }
   if (error) throw error
-
   const url = new URL(data.url)
-  url.searchParams.set('prompt', 'select_account')
-  window.location.href = url.toString()
-}
-
-/** PKCE: exchange ?code= using verifier in storage. Call before stripping the URL. */
-export async function exchangePkceAuthCode(authCode) {
-  if (!authCode) return { error: null }
-  const { error } = await supabase.auth.exchangeCodeForSession(authCode)
-  return { error }
-}
-
-export async function handleGoogleCallback(selectedRegion = 'Region I') {
-  // Get Supabase auth session (handles PKCE code exchange automatically)
-  const { data: { session: authSession }, error: sessionError } = await supabase.auth.getSession()
-
-  if (sessionError) { console.error('Session error:', sessionError); return null }
-  if (!authSession) { console.warn('No session found'); return null }
-
-  const authUser  = authSession.user
-  const email     = (authUser.email || '').toLowerCase().trim()
-  const name      = authUser.user_metadata?.full_name ||
-                    authUser.user_metadata?.name ||
-                    email.split('@')[0]
-  const avatar    = authUser.user_metadata?.avatar_url ||
-                    `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=155414&color=fff`
-
-  if (!email) { console.error('No email from Google'); return null }
-
-  // H7 FIX: Query directly by email instead of fetching all users
-  const { data: existing, error: findError } = await supabase
-    .from('Users')
-    .select('ID, Name, Email, Role, Unit, Office, Designation, ProfilePic, Status, AccountStatus, CreatedAt, UpdatedAt, Region')
-    .ilike('Email', email)
-    .maybeSingle()
-
-  if (findError) { console.error('User lookup error:', findError); return null }
-
-  if (existing) {
-    // Backfill email if it was missing
-    if (!existing.Email) {
-      await supabase.from('Users').update({ Email: email }).eq('ID', existing.ID)
-    }
-    return { user: { ...existing, Email: email }, isNew: false }
+  if (url.origin !== import.meta.env.VITE_SUPABASE_URL || url.protocol !== 'https:') throw Error('Invalid sign-in address.')
+  const storage = googleRequests()
+  storage.setItem(GOOGLE_REQUEST, JSON.stringify({ started: Date.now(), region }))
+  try {
+    if (android) await Browser.open({ url: url.href })
+    else window.location.assign(url.href)
+  } catch (err) {
+    storage.removeItem(GOOGLE_REQUEST)
+    throw err
   }
+}
 
-  // New Google user — insert as Pending, using their exact Supabase Auth UUID
-  const newId = authUser.id
-  const { error: insertError } = await supabase.from('Users').insert({
-    ID:            newId,
-    Name:          name,
-    Email:         email,
-    Office:        '',
-    Unit:          '',
-    Role:          'Employee',
-    Password:      '',
-    ProfilePic:    avatar,
-    Status:        'Available',
-    AccountStatus: 'Pending',
-    Designation:   '',
-    Region:        selectedRegion,
-  })
-
-  if (insertError) { console.error('Insert error:', insertError); return null }
-
-  await notifyDirectorsOfRegion(selectedRegion, `🆕 New Google sign-up pending approval: ${name} (${email})`)
-
-  const { data: newUser } = await supabase.from('Users').select('ID, Name, Email, Role, Unit, Office, Designation, ProfilePic, Status, AccountStatus, CreatedAt, UpdatedAt, Region').eq('ID', newId).single()
-  return { user: newUser, isNew: true }
+export function handleGoogleCallback(code) {
+  const region = takeGoogleRequest(googleRequests())
+  if (credentials() || !REGIONS.includes(region)) throw Error('Start a new sign-in.')
+  return completeGoogle(supabase.auth, code, region, startSession)
 }
 
 export async function signOutGoogle() {

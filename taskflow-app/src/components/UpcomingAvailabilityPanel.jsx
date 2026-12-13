@@ -35,7 +35,7 @@ export default function UpcomingAvailabilityPanel({ schedules = [] }) {
     if (initializedFor.current !== userId) {
       initializedFor.current = userId
       setDontShow(hidden)
-      setOpen(!hidden)
+      setOpen(!hidden && !localStorage.getItem('taskflow_pending_alert'))
     } else if (!hidden && [...ids].some(id => !previousIds.current.has(id))) {
       setOpen(true)
     }
@@ -44,8 +44,13 @@ export default function UpcomingAvailabilityPanel({ schedules = [] }) {
 
   useEffect(() => {
     const openManually = () => setOpen(true)
+    const closeOnTap = () => { if (localStorage.getItem('taskflow_pending_alert')) setOpen(false) }
+    window.addEventListener('taskflow-route', closeOnTap)
     window.addEventListener('open-availability-schedules', openManually)
-    return () => window.removeEventListener('open-availability-schedules', openManually)
+    return () => {
+      window.removeEventListener('taskflow-route', closeOnTap)
+      window.removeEventListener('open-availability-schedules', openManually)
+    }
   }, [])
 
   useEffect(() => {

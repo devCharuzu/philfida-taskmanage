@@ -1,0 +1,75 @@
+apply plugin: 'com.android.application'
+
+def taskflow = new Properties()
+if (file('taskflow.properties').exists()) file('taskflow.properties').withInputStream { taskflow.load(it) }
+android {
+    namespace = "ph.gov.philfida.taskflow"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "ph.gov.philfida.taskflow"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode = (System.getenv("TASKFLOW_VERSION_CODE") ?: "1").toInteger()
+        versionName = System.getenv("TASKFLOW_VERSION_NAME") ?: "1.0"
+        manifestPlaceholders = [taskflowHost: taskflow.getProperty("host", "unconfigured.invalid")]
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (System.getenv("TASKFLOW_KEYSTORE")) {
+                storeFile file(System.getenv("TASKFLOW_KEYSTORE"))
+                storePassword System.getenv("TASKFLOW_STORE_PASSWORD")
+                keyAlias System.getenv("TASKFLOW_KEY_ALIAS")
+                keyPassword System.getenv("TASKFLOW_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix ".staging"
+            versionNameSuffix "-staging"
+        }
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+if (file('google-services.json').exists() || file('src/release/google-services.json').exists()) apply plugin: 'com.google.gms.google-services'
+
+['Debug', 'Release'].each { variant ->
+    tasks.matching { it.name == "pre${variant}Build" }.configureEach {
+        doFirst {
+            if (taskflow.target != variant.toLowerCase()) throw new GradleException("Run npm run android:${variant.toLowerCase()} first.")
+            if (variant == 'Release' && (!file('src/release/google-services.json').exists() || !System.getenv("TASKFLOW_KEYSTORE")))
+                throw new GradleException('Missing release configuration')
+        }
+    }
+}

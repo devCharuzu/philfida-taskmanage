@@ -1,0 +1,64 @@
+import { readFileSync, existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import assert from 'node:assert/strict'
+import { staging, production } from '../scripts/targets.mjs'
+
+export const releaseCheck = process.argv.includes('--release-offline')
+export const web = releaseCheck ? 'dist' : '.cache/enroll-web'
+export const apk = releaseCheck ? '.cache/check-1.6/assets/public' : '.cache/check-1.5/assets/public'
+export const previous = '.cache/check-1.4/assets/public'
+export const base = 'http://127.0.0.1:4176'
+export const button = (p,label)=>p.getByRole('button',{ name:label,exact:true })
+export const wait = locator=>locator.waitFor({state:'visible',timeout:36000})
+export async function openBuild(browser, root, faults, mockApi) {
+  const mobile = root !== web
+  const html = readFileSync(join(root,'index.html'),'utf8')
+  const entry = html.match(/src="\/(assets\/index-[\w-]+\.js)"/)?.[1]
+  const code = readFileSync(join(root,entry),'utf8')
+  const project = releaseCheck ? production : staging
+  if (releaseCheck) assert.equal(typeof mockApi, 'function', 'Release checks require a mock backend')
+  assert(code.includes(project) && !code.includes(releaseCheck ? staging : production))
+  const p = await browser.newPage({viewport:mobile?{width:360,height:780}:{width:1440,height:960},
+    serviceWorkers:'block',timezoneId:'Asia/Manila',isMobile:mobile,hasTouch:mobile})
+  p.setDefaultTimeout(15000)
+  p.on('response',r=>{
+    const u = new URL(r.url())
+    if(u.origin===project && r.status()>=400) console.log('API response',u.pathname,r.status())
+  })
+  p.on('pageerror',e=>faults.push(e.name))
+  p.on('dialog',async d=>{faults.push('dialog'); await d.dismiss()})
+  await p.route('**/*',async route=>{
+    const url = new URL(route.request().url())
+    if(url.origin===project) return mockApi ? mockApi(route,url) : route.continue()
+    if(url.origin!==base) return route.abort()
+    const file = resolve(root,'.'+url.pathname)
+    if(!file.startsWith(resolve(root)+'/') || !existsSync(file)) return route.fulfill({contentType:'text/html', body:html})
+    return route.fulfill({path:file})
+  })
+  if(mobile) await p.addInitScript(()=>{
+    window.androidBridge = {}
+    const plugins = {TaskFlowDevice:['get','set','remove'], App:['getLaunchUrl'], Browser:['open'], PushNotifications:['removeAllDeliveredNotifications','unregister']}
+    window.Capacitor = {
+      PluginHeaders:Object.entries(plugins).map(([name,methods])=>({name,methods:[
+        {name:'addListener'},...methods.map(method=>({name:method,rtype:'promise'}))]})),
+      nativeCallback: (plugin,fn,opts,handler)=>{
+        if (opts?.eventName==='appUrlOpen') window.receiveLink=handler
+        return 1
+      },
+      nativePromise:async (plugin,fn,options)=>{
+        if(plugin==='Browser') window.openedLogin = options.url
+        if(plugin==='App' && fn==='getLaunchUrl')return {url:sessionStorage.getItem('qaLaunchUrl')}
+        if(plugin==='TaskFlowDevice') {
+          const key = 'qa-' + options.key
+          if(fn==='get')return {value:localStorage.getItem(key)}
+          if(fn==='set')localStorage.setItem(key,options.value)
+          if(fn==='remove')localStorage.removeItem(key)
+        }
+        return {}
+      }
+    }
+  })
+  await p.goto(base)
+  await wait(p.getByText(releaseCheck ? /Sign in to your PhilFIDA workspace/ : /Staging · Use test accounts only/))
+  return p
+}

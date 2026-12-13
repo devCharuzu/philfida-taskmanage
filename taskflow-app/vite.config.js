@@ -1,11 +1,23 @@
+import { checkTarget, production } from './scripts/targets.mjs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react(), {
     name: 'local-supabase-csp',
-    apply: 'serve',
-    transformIndexHtml(html) {
+    configResolved(config) {
+      const project = config.env.VITE_SUPABASE_URL
+      if (config.command === 'build' && process.env.VERCEL_ENV === 'production') {
+        checkTarget({ release: true, project, serverProject: process.env.SUPABASE_URL })
+      }
+    },
+    configureServer({ config }) {
+      if (!config.server.middlewareMode && config.env.VITE_SUPABASE_URL === production) {
+        throw Error('Local development points to production. Use npm run pilot:local or configure a local Supabase stack.')
+      }
+    },
+    transformIndexHtml(html, context) {
+      if (!context.server) return html
       return html.replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:54321 http://localhost:54321 ws://127.0.0.1:54321 ws://localhost:54321")
     },
   }],

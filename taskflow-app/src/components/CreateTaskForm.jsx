@@ -1,3 +1,4 @@
+import { AttachmentPicker, SelectedFiles } from './Attachments'
 import { useState } from 'react'
 import { useStore } from '../store/useStore'
 import { createTasks } from '../lib/api'
@@ -453,27 +454,8 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
 
         <div>
           <div className="label">Attachments</div>
-          <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-200 rounded-xl p-5 cursor-pointer hover:border-green-400 hover:bg-green-50 transition-all group ">
-            <i className="bi bi-cloud-upload text-2xl text-slate-500 group-hover:text-green-500 transition-colors" aria-hidden="true" />
-            <span className="text-xs font-semibold text-slate-500 group-hover:text-green-600">Attach files</span>
-            <span className="text-xs text-slate-500">PDF, Word, Excel, images, and more</span>
-            <input type="file" multiple accept={ACCEPT} className="sr-only"
-              onChange={e => setFiles(Array.from(e.target.files))} />
-          </label>
-          {files.length > 0 && (
-            <div className="mt-2 space-y-1">
-              {files.map((f, i) => (
-                <div key={i} className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
-                  <i className="bi bi-paperclip text-slate-500 text-xs" aria-hidden="true" />
-                  <span className="text-xs text-slate-600 flex-1 truncate">{f.name}</span>
-                  <button type="button" aria-label={'Remove ' + f.name} onClick={() => setFiles(prev => prev.filter((_, j) => j !== i))}
-                    className="text-slate-500 hover:text-red-500 text-xs transition-colors">
-                    <i className="bi bi-x" aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+          <AttachmentPicker accept={ACCEPT} setFiles={setFiles} disabled={loading} />
+          <SelectedFiles files={files} setFiles={setFiles} disabled={loading} />
         </div>
 
         {/* Alerts */}

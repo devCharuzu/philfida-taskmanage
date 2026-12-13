@@ -1,12 +1,16 @@
+import { android, pilot, protectedStorage } from './platform'
+import { credentials } from './access'
+import { staffFetch } from './staffFetch'
 import { createClient } from '@supabase/supabase-js'
 
 // Environment variables
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
+export const googleStorageKey = SUPABASE_URL ? 'sb-' + new URL(SUPABASE_URL).hostname.split('.')[0] + '-auth-token' : 'taskflow-auth'
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
 // Debug logging utility (only in development)
 const debugLog = (message, data = null) => {
-  if (import.meta.env.DEV) {
+  if (import.meta.env.DEV && !import.meta.env.SSR) {
     console.log(`[Supabase] ${message}`, data || '')
   }
 }
@@ -43,10 +47,12 @@ const validateEnvironment = () => {
 const supabaseConfig = {
   auth: {
     flowType: 'pkce',
-    detectSessionInUrl: true,
+    storageKey: googleStorageKey,
+    detectSessionInUrl: false, // One explicit PKCE exchange on both platforms.
+    ...(android ? { storage: protectedStorage } : {}),
     persistSession: true,
     autoRefreshToken: true,
-    debug: import.meta.env.DEV,
+    debug: false,
   },
   realtime: {
     params: {
@@ -54,6 +60,7 @@ const supabaseConfig = {
     },
   },
   global: {
+    ...(SUPABASE_URL ? { fetch: staffFetch(SUPABASE_URL, credentials, fetch, pilot) } : {}),
     headers: {
       'X-Client-Info': 'taskflow-app/1.0.0',
     },
@@ -106,8 +113,8 @@ if (envErrors.length > 0) {
   // Create the Supabase client
   supabaseClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, supabaseConfig)
 
-  // Test connection in development only
-  if (import.meta.env.DEV) {
+  // Only probe from the development browser. SSR tests must not contact a configured database.
+  if (import.meta.env.DEV && !import.meta.env.SSR) {
     supabaseClient
       .from('Users')
       .select('ID')   // not 'count' — aggregates need table-wide SELECT
@@ -174,3 +181,12 @@ if (envErrors.length > 0) {
 export const supabase = supabaseClient
 export const supabaseUtils = utils
 export default supabase
+
+// Staging can be prepared before the agency has configured its test OAuth client.
+export async function stagingGoogleEnabled(signal) {
+  const response = await fetch(SUPABASE_URL + '/auth/v1/settings', {
+    headers: { apikey: SUPABASE_PUBLISHABLE_KEY }, signal, cache: 'no-store',
+  })
+  if (!response.ok) throw Error('Cannot check Google sign-in.')
+  return (await response.json()).external?.google === true
+}

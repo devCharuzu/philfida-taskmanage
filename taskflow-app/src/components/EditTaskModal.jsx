@@ -1,3 +1,4 @@
+import { deadlineInput } from '../lib/calendar'
 import DialogSurface from './DialogSurface'
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
@@ -12,7 +13,7 @@ export default function EditTaskModal({ task, onClose, onSync }) {
   const [instructions, setInstructions] = useState(task.Instructions || '')
   const [category, setCategory] = useState(task.Category || 'General')
   const [priority, setPriority] = useState(task.Priority || 'Normal')
-  const [deadline, setDeadline] = useState(task.Deadline ? task.Deadline.slice(0, 16) : '')
+  const [deadline, setDeadline] = useState(deadlineInput(task.Deadline))
   const [files, setFiles] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -54,7 +55,7 @@ export default function EditTaskModal({ task, onClose, onSync }) {
             <div>
               <label htmlFor="edit-Category" className="label">Category</label>
               <select id="edit-Category" className="input" value={category} onChange={e => setCategory(e.target.value)}>
-                {['General','Report','Document','Project','Meeting','Others'].map(c => <option key={c}>{c}</option>)}
+                {['General','Confidential','Report','Document','Project','Meeting','Others'].map(c => <option key={c}>{c}</option>)}
               </select>
             </div>
             <div>

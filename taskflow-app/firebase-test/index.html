@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+    <title>TaskFlow Test</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="../public/philfida-seal.webp" width="44" height="44" alt="PhilFIDA">
+        <strong>TaskFlow</strong>
+        <span>Test app</span>
+      </header>
+      <h1>Test Android alerts</h1>
+      <p>Check whether Firebase can reach this phone. No staff sign-in or TaskFlow data is involved.</p>
+      <section aria-labelledby="heading">
+        <div id="status" role="status">
+          <h2 id="heading">Register this phone</h2>
+          <p id="detail">Allow notifications when Android asks. Firebase will issue a device token for this test.</p>
+        </div>
+        <button id="register" disabled>Enable test alerts</button>
+        <div id="ready" hidden>
+          <button id="copy">Copy device token</button>
+          <p id="copied" role="status"></p>
+          <textarea id="token" rows="5" aria-label="FCM registration token" readonly hidden></textarea>
+          <ol>
+            <li>In Firebase Console, open Messaging and create a notification.</li>
+            <li>Choose <b>Send test message</b> and paste the token. Keep it private.</li>
+            <li>Leave this app in the background. Select <b>Test</b> and check the notification shade.</li>
+          </ol>
+        </div>
+        <button class="secondary" id="settings" hidden>Open notification settings</button>
+      </section>
+      <footer>Firebase project <b id="project"></b></footer>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

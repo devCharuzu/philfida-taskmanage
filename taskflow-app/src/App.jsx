@@ -1,8 +1,10 @@
-import { useState, useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useStore } from './store/useStore'
-import { supabase } from './lib/supabase'
-import { ensureServiceWorker, permissionState, getSubscription, subscribeToPush } from './lib/notifications'
+import { useAccess } from './hooks/useAccess'
+import AlertDestination from './components/AlertDestination'
+import { DownloadPage } from './components/AndroidSettings'
+import { ensureServiceWorker, permissionState, desktopDisabled, subscribeToPush } from './lib/notifications'
 import { savePushSubscription } from './lib/api'
 import LoginPage     from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
@@ -11,123 +13,6 @@ import RecordsPage   from './pages/RecordsPage'
 import UnitHeadPage  from './pages/UnitHeadPage'
 import UpcomingAvailabilityPanel from './components/UpcomingAvailabilityPanel'
 import AnnouncementPopup from './components/AnnouncementPopup'
-
-/**
- * Restores Google session from Supabase Auth, or revalidates persisted Personnel-ID session.
- * Does not clear persisted session on transient DB/network errors (avoids prod refresh → login).
- */
-async function runSessionBootstrap() {
-  const existingSession = useStore.getState().session
-
-  if (existingSession?.ID) {
-    try {
-      const { data: user, error: userError } = await supabase
-        .from('Users')
-        .select('ID, Name, Email, Role, Unit, Office, ProfilePic, Status, AccountStatus, Designation, Region')
-        .eq('ID', existingSession.ID)
-        .maybeSingle()
-
-      if (userError) {
-        console.warn('[AUTH] Session revalidate skipped (keeping local session):', userError.message)
-        return
-      }
-      if (!user) {
-        useStore.getState().clearSession()
-        return
-      }
-      if (user.AccountStatus === 'Deactivated' || user.AccountStatus === 'Pending') {
-        useStore.getState().clearSession()
-        return
-      }
-      // H11 FIX: Deep check all fields to ensure persistence of status/region on refresh
-      const hasChanges = 
-          user.Name !== existingSession.Name ||
-          user.Role !== existingSession.Role ||
-          user.Email !== existingSession.Email ||
-          user.Status !== existingSession.Status ||
-          user.Region !== existingSession.Region ||
-          user.Designation !== existingSession.Designation
-
-      if (hasChanges) {
-        useStore.getState().setSession({ ...existingSession, ...user })
-      }
-    } catch (e) {
-      console.warn('[AUTH] Session revalidate error (keeping local session):', e)
-    }
-    return
-  }
-
-  const { data: { session }, error } = await supabase.auth.getSession()
-  if (error || !session) return
-
-  const email = session.user.email?.toLowerCase().trim()
-  if (!email) return
-
-  const { data: users, error: userError } = await supabase
-    .from('Users')
-    .select('ID, Name, Email, Role, Unit, Office, ProfilePic, Status, AccountStatus, Designation, Region')
-    .eq('Email', email)
-    .maybeSingle()
-
-  if (userError || !users) {
-    await supabase.auth.signOut()
-    return
-  }
-
-  useStore.getState().setSession({
-    ID: users.ID, Name: users.Name, Email: users.Email, Role: users.Role,
-    Unit: users.Unit, Office: users.Office, ProfilePic: users.ProfilePic,
-    Status: users.Status, AccountStatus: users.AccountStatus, Designation: users.Designation,
-    Region: users.Region
-  })
-}
-
-function useHydrated() {
-  const [hydrated, setHydrated] = useState(false)
-  const [error, setError]       = useState(null)
-  const bootstrapLockRef = useRef(null)
-
-  useEffect(() => {
-    const startBootstrap = () => {
-      if (bootstrapLockRef.current) return bootstrapLockRef.current
-      bootstrapLockRef.current = runSessionBootstrap()
-        .catch((e) => console.error('[AUTH] Bootstrap failed:', e))
-        .finally(() => { bootstrapLockRef.current = null })
-      return bootstrapLockRef.current
-    }
-
-    let isAlreadyHydrated = false
-    try {
-      isAlreadyHydrated = useStore.persist.hasHydrated()
-    } catch (error) {
-      setError('Store hydration failed')
-      setHydrated(true)
-      return
-    }
-
-    if (isAlreadyHydrated) {
-      setHydrated(true)
-      void startBootstrap()
-      return
-    }
-
-    const timeout = setTimeout(() => {
-      setError('Hydration timeout - some features may not work correctly')
-      setHydrated(true)
-    }, 5000)
-
-    const unsub = useStore.persist.onFinishHydration(() => {
-      clearTimeout(timeout)
-      setError(null)
-      setHydrated(true)
-      void startBootstrap()
-    })
-
-    return () => { clearTimeout(timeout); unsub?.() }
-  }, [])
-
-  return { hydrated, error }
-}
 
 function ProtectedRoute({ children, role, hydrated, error }) {
   const session  = useStore(s => s.session)
@@ -154,18 +39,9 @@ function ProtectedRoute({ children, role, hydrated, error }) {
   return children
 }
 
-// The login route — also handles OAuth callbacks
-// If there's a ?code= in the URL it's always an OAuth callback regardless of session
+// Restore a staff session first. Only a signed-out login page can consume a new callback.
 function LoginRoute({ hydrated, error }) {
-  const location = useLocation()
-  const session  = useStore(s => s.session)
-
-  const isOAuthCallback = location.search.includes('code=') ||
-                          location.hash.includes('access_token')
-
-  // Always show LoginPage for OAuth callbacks so it can process the code
-  if (isOAuthCallback) return <LoginPage />
-
+  const session = useStore(s => s.session)
   if (!hydrated) return (
     <div className="min-h-screen flex flex-col items-center justify-center" style={{ background: 'linear-gradient(135deg, #0a2e0a 0%, #155414 50%, #1a6e1a 100%)' }}>
       <div className="w-12 h-12 border-4 border-white/30 border-t-white rounded-full animate-spin mb-4" />
@@ -181,6 +57,7 @@ function LoginRoute({ hydrated, error }) {
 
   // Already logged in — redirect to their dashboard
   if (session) {
+    if (sessionStorage.getItem('taskflow_download')) return <Navigate to="/android" replace />
     if (session.Role === 'Director')       return <Navigate to="/director"  replace />
     if (session.Role === 'Records')        return <Navigate to="/records"   replace />
     if (session.Role === 'Unit Head')      return <Navigate to="/unithead"  replace />
@@ -191,52 +68,14 @@ function LoginRoute({ hydrated, error }) {
 }
 
 
-const IDLE_LIMIT_MS = 30 * 60 * 1000
-const IDLE_KEY = 'philfida_last_activity'
-
-async function forceLogout() {
-  await supabase.auth.signOut().catch(() => {})
-  useStore.getState().clearSession()
-  localStorage.removeItem('philfida_session')
-  localStorage.removeItem(IDLE_KEY)
-  window.location.href = '/'
-}
-
-/** Logs every role out after 30 min with no interaction. Timestamp lives in localStorage so
- *  the countdown survives reloads and is shared across tabs. */
-function useIdleLogout() {
-  const session = useStore(s => s.session)
-
-  useEffect(() => {
-    if (!session) return
-
-    const touch = () => localStorage.setItem(IDLE_KEY, String(Date.now()))
-    const last = Number(localStorage.getItem(IDLE_KEY))
-    if (last && Date.now() - last > IDLE_LIMIT_MS) { forceLogout(); return }
-    touch()
-
-    const events = ['mousedown', 'keydown', 'touchstart', 'scroll']
-    events.forEach(e => window.addEventListener(e, touch, { passive: true }))
-
-    // ponytail: 30s poll instead of a rescheduled timer — cheap, and it also catches sleep/wake.
-    const id = setInterval(() => {
-      const t = Number(localStorage.getItem(IDLE_KEY))
-      if (t && Date.now() - t > IDLE_LIMIT_MS) forceLogout()
-    }, 30_000)
-
-    return () => {
-      events.forEach(e => window.removeEventListener(e, touch))
-      clearInterval(id)
-    }
-  }, [session])
-}
-
 export default function App() {
-  const { hydrated, error } = useHydrated()
-  useIdleLogout()
+  const { hydrated, offline } = useAccess()
+  const downloadPage = useLocation().pathname === '/android'
+  const error = offline ? 'Waiting for a connection…' : null
 
   const availabilitySchedules = useStore(s => s.globalData.availabilitySchedules)
   const sessionId = useStore(s => s.session?.ID)
+  const signingOut = useStore(s => s.signingOut)
   useEffect(() => {
     ensureServiceWorker()
   }, [])
@@ -244,11 +83,10 @@ export default function App() {
   // Keep this device's subscription attached to the current user. Only runs
   // once permission is already granted — never prompts here (Settings does).
   useEffect(() => {
-    if (!sessionId || permissionState() !== 'granted') return
+    if (!sessionId || permissionState() !== 'granted' || desktopDisabled()) return
     let alive = true
-    getSubscription()
-      .then(existing => (existing ? existing.toJSON() : subscribeToPush()))
-      .then(sub => { if (alive && sub) savePushSubscription(sessionId, sub) })
+    subscribeToPush()
+      .then(sub => { if (alive && sub && !desktopDisabled()) return savePushSubscription(sub) })
       .catch(() => {})
     return () => { alive = false }
   }, [sessionId])
@@ -266,11 +104,15 @@ export default function App() {
     window.dispatchEvent(new CustomEvent('open-announcements'))
   }
 
+  if (signingOut) return <main role="status" className="grid min-h-screen place-items-center">Signing out…</main>
   return (
     <>
-    {session && <AnnouncementPopup onOpenAnnouncements={goToAnnouncements} />}
-    {hydrated && session && <UpcomingAvailabilityPanel key={session.ID} schedules={availabilitySchedules || []} />}
+    {offline && <button role="status" className="fixed top-0 inset-x-0 z-[10000] bg-amber-100 p-2 text-sm text-amber-950" onClick={() => window.location.reload()}>Connection lost · Tap to reconnect</button>}
+    {hydrated && session && <AlertDestination key={"alert-" + session.ID} session={session} />}
+    {!downloadPage && session && <AnnouncementPopup key={'news-' + session.ID} onOpenAnnouncements={goToAnnouncements} />}
+    {!downloadPage && hydrated && session && <UpcomingAvailabilityPanel key={'availability-' + session.ID} schedules={availabilitySchedules || []} />}
     <Routes>
+      <Route path="/android" element={<DownloadPage hydrated={hydrated} session={session} />} />
       <Route path="/"          element={<LoginRoute hydrated={hydrated} error={error} />} />
       <Route path="/dashboard" element={<ProtectedRoute hydrated={hydrated} error={error}><DashboardPage /></ProtectedRoute>} />
       <Route path="/unithead"  element={<ProtectedRoute role="Unit Head" hydrated={hydrated} error={error}><UnitHeadPage /></ProtectedRoute>} />

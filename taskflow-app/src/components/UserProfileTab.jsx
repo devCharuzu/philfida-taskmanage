@@ -1,8 +1,14 @@
+import { passwordHint } from '../lib/enrollment'
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { useStore } from '../store/useStore'
-import { updateProfile, getSignedFileUrl, uploadFiles, UNITS, OFFICES, stripStatusMarkers, buildTravelStatus} from '../lib/api'
+import { staffLocations } from '../lib/staffLocations'
+import { updateProfile, getSignedFileUrl, uploadFiles, stripStatusMarkers, buildTravelStatus } from '../lib/api'
 import PresenceToggle, { normalizeStatus } from './PresenceToggle'
-import { supabase } from '../lib/supabase'
+import { logout } from '../lib/logout'
+import { openFile } from '../lib/platform'
+import { savePresenceSchedule } from '../lib/api'
+import { toPresenceScheduleRecord } from '../lib/availability'
+import { checkAndApplyScheduledPresence } from './PersonalCalendarTab'
 import SettingsModal from './SettingsModal'
 const LocationPicker = lazy(() => import('./LocationPicker'))
 
@@ -20,7 +26,7 @@ export default function UserProfileTab({ presence, setPresence }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
-  const isGoogleUser = !session?.Password
+  const isGoogleUser = session?.authMethod === 'google'
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   // Presence Reminders / Availability Schedule States
@@ -98,36 +104,12 @@ export default function UserProfileTab({ presence, setPresence }) {
     })
   }
 
-  const handleSavePresence = () => {
+  const handleSavePresence = async () => {
     if (!editingReminder) return
     
     const isTravel = editingReminder.type === 'travel'
     const confirmed = window.confirm(`Note: Modifying your active ${isTravel ? 'Schedule Travel' : 'Leave'} details here will also update the corresponding calendar reminder on your Personal Calendar. Do you want to proceed?`)
     if (!confirmed) return
-
-    // Travel goes through buildTravelStatus below; only the leave string is built here.
-    const leaveTitle = `On Leave — ${editingFields.leaveType}: ${editingFields.leaveReason}`
-
-    // Format display date range with times
-    const startDateObj = new Date(editingReminder.date)
-    const endDateObj = new Date(editingFields.returnDate)
-    
-    const startStr = startDateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-    const endStr = endDateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-    
-    const dateRangeStr = startStr === endStr ? startStr : `${startStr} to ${endStr}`
-    const timeRangeStr = `${editingFields.time} to ${editingFields.returnTime}`
-    
-    const presenceStr = isTravel
-      ? buildTravelStatus({
-          activity: editingFields.travelActivity,
-          location: editingFields.travelLocation,
-          dateRange: `${dateRangeStr} ${timeRangeStr}`,
-          filePath: editingFields.attachments,
-          lat: editingFields.travelLat,
-          lng: editingFields.travelLng,
-        })
-      : `${leaveTitle} (${dateRangeStr} ${timeRangeStr})${editingFields.attachments ? ` [TO:${editingFields.attachments}]` : ''}`
 
     // Update real scheduled reminder in the reminders list if it exists, or create/update based on active-status
     let updatedReminders = [...reminders]
@@ -162,7 +144,7 @@ export default function UserProfileTab({ presence, setPresence }) {
       })
     } else {
       // Find if we have any existing travel/leave reminder of the same type
-      const existingIdx = reminders.findIndex(r => r.type === editingReminder.type)
+      const existingIdx = reminders.findIndex(r => r.applied && r.type === editingReminder.type)
       const dateStr = editingReminder.date || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })
       const itemToSave = {
         id: 'active-' + editingReminder.type + '-' + Date.now(),
@@ -193,22 +175,19 @@ export default function UserProfileTab({ presence, setPresence }) {
         updatedReminders.push(itemToSave)
       }
     }
-    saveReminders(updatedReminders)
-    window.dispatchEvent(new Event('presence-reminders-changed'))
-
-    setPresence(presenceStr)
-    setEditingReminder(null)
-
-    // Save presence to Supabase database
-    supabase.from('Users')
-      .update({ Status: presenceStr })
-      .eq('ID', session.ID)
-      .then(({ error }) => {
-        if (error) console.error('Failed to sync presence status', error)
-        else {
-          window.dispatchEvent(new Event('presence-status-changed'))
-        }
-      })
+    const changed = updatedReminders.find(item => !reminders.includes(item))
+    if (!changed) { window.alert('Schedule unavailable. Refresh your profile.'); return }
+    try {
+      await savePresenceSchedule(session.ID, toPresenceScheduleRecord(changed))
+      changed.shared = true
+      saveReminders(updatedReminders)
+      await checkAndApplyScheduledPresence(session.ID)
+      setPresence(useStore.getState().session?.Status || 'Available')
+      setEditingReminder(null)
+      window.dispatchEvent(new Event('taskflow-sync'))
+    } catch (error) {
+      window.alert(error.message || 'Could not save availability.')
+    }
   }
 
   const handleEditFileChange = async (e) => {
@@ -279,6 +258,10 @@ export default function UserProfileTab({ presence, setPresence }) {
       setError('Full name is required.')
       return
     }
+    if (!isGoogleUser && password && passwordHint(password)) {
+      setError(passwordHint(password))
+      return
+    }
     if (!isGoogleUser && password && password !== confirmPassword) {
       setError('Passwords do not match.')
       return
@@ -294,9 +277,9 @@ export default function UserProfileTab({ presence, setPresence }) {
         unit: unit.trim() || null,
         designation: designation.trim() || null,
         password: password ? password.trim() : undefined,
-        sessionPassword: session?.Password ?? '',
       })
 
+      if (password.trim() || email.trim() !== (session.Email || '')) return logout()
       setSession({
         ...session,
         Name: name.trim(),
@@ -304,7 +287,6 @@ export default function UserProfileTab({ presence, setPresence }) {
         Unit: unit.trim() || null,
         Office: unit.trim() || null,
         Designation: designation.trim() || null,
-        ...(password?.trim() ? { Password: password.trim() } : {}),
       })
 
       setPassword('')
@@ -317,13 +299,6 @@ export default function UserProfileTab({ presence, setPresence }) {
     } finally {
       setLoading(false)
     }
-  }
-
-  async function logout() {
-    await supabase.auth.signOut()
-    useStore.getState().clearSession()
-    localStorage.removeItem('philfida_session')
-    window.location.href = '/'
   }
 
   const ROLE_TEXT = {
@@ -373,7 +348,7 @@ export default function UserProfileTab({ presence, setPresence }) {
                 <h3 className="mb-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">My availability</h3>
               </div>
               <div className="p-5 space-y-5">
-                <PresenceToggle value={presence} userId={session?.ID} onChange={setPresence} size="large" />
+                <PresenceToggle onSync={() => window.dispatchEvent(new Event('taskflow-sync'))} value={presence} userId={session?.ID} onChange={setPresence} size="large" />
 
                 {(() => {
                   const statusData = (() => {
@@ -496,7 +471,7 @@ export default function UserProfileTab({ presence, setPresence }) {
                 </button>
 
                 <button
-                  onClick={logout}
+                  onClick={() => logout()}
                   className="group flex w-full items-center gap-3 rounded-xl border border-red-200 bg-red-50/60 px-4 py-3 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
                 >
                   <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-red-500/10 text-red-600 transition-colors group-hover:bg-red-500/20">
@@ -550,7 +525,7 @@ export default function UserProfileTab({ presence, setPresence }) {
                       <input
                         type="email"
                         className="w-full bg-slate-50/30 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 outline-none transition-all shadow-sm placeholder:text-slate-300 text-slate-800 font-medium"
-                        id="pf-email"
+                        id="pf-email" disabled={isGoogleUser}
                         placeholder="user@philfida.gov.ph"
                         value={email}
                         onChange={e => setEmail(e.target.value)}
@@ -568,7 +543,7 @@ export default function UserProfileTab({ presence, setPresence }) {
                           disabled={session?.Role !== 'Director'}
                         >
                           <option value="">Select Unit/Office</option>
-                          {(session?.Role === 'Director' || session?.Role === 'Records' ? OFFICES : UNITS).map(u => (
+                          {staffLocations(session?.Role, unit).options.map(u => (
                             <option key={u} value={u}>{u}</option>
                           ))}
                         </select>
@@ -773,7 +748,7 @@ export default function UserProfileTab({ presence, setPresence }) {
                         {statusData.fileUrl && (
                           <div className="flex gap-2">
                             <button 
-                              onClick={() => dirSignedUrl && window.open(dirSignedUrl, '_blank')}
+                              onClick={() => dirSignedUrl && openFile(dirSignedUrl)}
                               disabled={!dirSignedUrl}
                               className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 border text-xs font-semibold rounded-xl transition-all shadow-sm
                                 ${dirSignedUrl 

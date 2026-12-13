@@ -2,6 +2,12 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
+import { startAndroid } from './lib/android'
+import { android } from './lib/platform'
+import { startBrowserAlerts } from './lib/alertRoute'
+
+startAndroid()
+if (!android) startBrowserAlerts()
 import '@fontsource-variable/inter/index.css'
 import '@fontsource-variable/plus-jakarta-sans/index.css'
 import 'bootstrap-icons/font/bootstrap-icons.css'
@@ -138,6 +144,7 @@ document.addEventListener('touchstart', handleFirstInteraction)
 
 // Add mobile-specific error handling with detailed logging
 window.addEventListener('error', (event) => {
+  if (android) return
   const errorInfo = {
     message: event.error?.message || event.message,
     stack: event.error?.stack,
@@ -160,6 +167,7 @@ window.addEventListener('error', (event) => {
 })
 
 window.addEventListener('unhandledrejection', (event) => {
+  if (android) return
   const rejectionInfo = {
     reason: event.reason?.message || event.reason,
     stack: event.reason?.stack,

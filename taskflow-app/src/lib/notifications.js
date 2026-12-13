@@ -1,10 +1,12 @@
+import { requestNotification } from './alertRoute'
+import { android } from './platform'
 // Desktop / OS-level notifications.
 //
 // Two delivery paths, both landing in the same service worker:
 //   1. Local  — the tab is open (possibly backgrounded); useSync spots a new
 //               unread row and asks the worker to show it.
 //   2. Push   — the browser may be closed entirely; the push service wakes the
-//               worker. Requires a subscription (below) and the /api/push/send
+//               worker. Requires a subscription (below) and the /api/push-send
 //               function to actually deliver it.
 //
 // Notifications are shown through ServiceWorkerRegistration.showNotification()
@@ -14,17 +16,24 @@
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY || ''
 
 export const pushSupported = () =>
-  typeof window !== 'undefined' &&
+  !android && typeof window !== 'undefined' &&
   'serviceWorker' in navigator &&
   'PushManager' in window &&
   'Notification' in window
 
 export const notificationsSupported = () =>
-  typeof window !== 'undefined' && 'Notification' in window
+  !android && typeof window !== 'undefined' && 'Notification' in window
 
 export function permissionState() {
   if (!notificationsSupported()) return 'unsupported'
   return Notification.permission           // 'default' | 'granted' | 'denied'
+}
+
+const disabledKey = 'taskflow_desktop_disabled'
+export const desktopDisabled = () => localStorage.getItem(disabledKey) === '1'
+export function disableDesktop(disabled) {
+  if (disabled) localStorage.setItem(disabledKey, '1')
+  else localStorage.removeItem(disabledKey)
 }
 
 let swReadyPromise = null
@@ -32,7 +41,7 @@ let pushSubscriptionPromise = null
 
 /** Registers the worker once and resolves to its registration. */
 export function ensureServiceWorker() {
-  if (!('serviceWorker' in navigator)) return Promise.resolve(null)
+  if (android || !('serviceWorker' in navigator)) return Promise.resolve(null)
   if (!swReadyPromise) {
     swReadyPromise = navigator.serviceWorker
       .register('/sw.js')
@@ -55,20 +64,26 @@ export async function requestPermission() {
 
 /** Shows a notification now, via the worker so Android is covered. */
 export async function showLocalNotification(title, body, url = '/') {
-  if (permissionState() !== 'granted') return false
+  if (permissionState() !== 'granted' || desktopDisabled()) return false
+  const id = new URL(url, window.location.origin).searchParams.get('notification')
   const reg = await ensureServiceWorker()
   const options = {
     body,
     icon: '/philfida-logo.png',
     badge: '/philfida-logo.png',
-    tag: 'philfida-notification',
-    renotify: true,
+    tag: id ? 'philfida-' + id : 'philfida-notification',
+    renotify: !id,
     data: { url },
   }
   try {
     if (reg) { await reg.showNotification(title, options); return true }
     // Desktop-only fallback for browsers without a worker.
-    new Notification(title, options)
+    const notification = new Notification(title, options)
+    notification.onclick = () => {
+      notification.close()
+      window.focus()
+      requestNotification(id)
+    }
     return true
   } catch (e) {
     console.warn('[PUSH] could not show notification:', e)
@@ -86,7 +101,7 @@ function urlBase64ToUint8Array(base64String) {
 /** Current push subscription, or null. */
 export async function getSubscription() {
   const reg = await ensureServiceWorker()
-  if (!reg) return null
+  if (!reg?.pushManager) return null
   return reg.pushManager.getSubscription()
 }
 
@@ -120,6 +135,8 @@ async function createPushSubscription() {
 }
 
 export async function unsubscribeFromPush() {
+  const reg = await ensureServiceWorker()
+  for (const alert of await reg?.getNotifications?.() || []) alert.close()
   const sub = await getSubscription()
   if (!sub) return null
   const endpoint = sub.endpoint

@@ -136,9 +136,11 @@ export default function RecordsPage() {
   const units         = [...new Set(nonDirectors.map(u => u.Unit || u.Office).filter(Boolean))]
 
   async function handleArchive(taskId, archived) {
-    await toggleArchive(taskId, archived)
-    await logHistory(taskId, archived ? 'Archived' : 'Restored', session?.Name || 'Records')
-    await sync()
+    try {
+      await toggleArchive(taskId, archived)
+      await logHistory(taskId, archived ? 'Archived' : 'Restored', session?.Name || 'Records')
+      await sync()
+    } catch (error) { window.alert(error.message || 'Could not change the archive.') }
   }
 
   function toggleSelect(taskId) {
@@ -147,14 +149,20 @@ export default function RecordsPage() {
 
   async function handleBulkRestore() {
     setBulkLoading('restore')
-    await restoreTasks(selected)
-    await Promise.all(selected.map(id => logHistory(id, 'Restored', session?.Name || 'Records')))
-    setSelected([]); await sync(); setBulkLoading(null)
+    try {
+      await restoreTasks(selected)
+      await Promise.all(selected.map(id => logHistory(id, 'Restored', session?.Name || 'Records')))
+      setSelected([]); await sync()
+    } catch (error) { window.alert(error.message || 'Could not update archived tasks.') }
+    finally { setBulkLoading(null) }
   }
   async function handleBulkDelete() {
     setBulkLoading('delete')
-    await deleteTasks(selected)
-    setSelected([]); setDeleteConfirm(false); await sync(); setBulkLoading(null)
+    try {
+      await deleteTasks(selected)
+      setSelected([]); setDeleteConfirm(false); await sync()
+    } catch (error) { window.alert(error.message || 'Could not update archived tasks.') }
+    finally { setBulkLoading(null) }
   }
 
   // Personnel grouped by availability status
@@ -205,7 +213,7 @@ export default function RecordsPage() {
             </div>
             <TaskList {...taskProps} title="Archived tasks" tasks={archivedTasks}
               empty={archiveSearch ? 'No archived tasks match your search.' : 'No archived tasks yet.'}
-              selected={selected} onSelect={toggleSelect} onDelete={async id => { await deleteTask(id); await sync() }} />
+              selected={selected} onSelect={toggleSelect} onDelete={async id => { try { await deleteTask(id); await sync() } catch (error) { window.alert(error.message) } }} />
           </div>
         )}
 

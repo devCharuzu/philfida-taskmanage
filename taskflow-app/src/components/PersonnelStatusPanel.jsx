@@ -1,3 +1,4 @@
+import { android, openFile } from '../lib/platform'
 import DialogSurface from './DialogSurface'
 import { Availability } from './TaskList'
 import { useState, useEffect, forwardRef, useImperativeHandle } from 'react'
@@ -269,7 +270,7 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
                             <div className="flex gap-2">
                               {/* VIEW — opens in new browser tab */}
                               <button
-                                onClick={() => window.open(travelOrderSignedUrl, '_blank')}
+                                onClick={() => openFile(travelOrderSignedUrl)}
                                 className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg hover:bg-blue-100 active:bg-blue-200 transition-colors font-semibold text-xs"
                               >
                                 <i className="bi bi-eye-fill text-sm" />
@@ -278,6 +279,7 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
                               {/* DOWNLOAD — fetch blob so browser saves to disk */}
                               <button
                                 onClick={async () => {
+                                  if (android) return openFile(travelOrderSignedUrl)
                                   try {
                                     const res = await fetch(travelOrderSignedUrl, { mode: 'cors' })
                                     const blob = await res.blob()
@@ -290,7 +292,7 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
                                     document.body.appendChild(a); a.click()
                                     document.body.removeChild(a); URL.revokeObjectURL(a.href)
                                   } catch (error) {
-                                    window.open(travelOrderSignedUrl, '_blank')
+                                    openFile(travelOrderSignedUrl)
                                   }
                                 }}
                                 className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-100 active:bg-emerald-200 transition-colors font-semibold text-xs"

@@ -3,6 +3,7 @@
   "outputDirectory": "dist",
   "installCommand": "npm install --legacy-peer-deps",
   "rewrites": [
+    { "source": "/.well-known/assetlinks.json", "destination": "/api/android-links" },
     {
       "source": "/((?!api/).*)",
       "destination": "/index.html"

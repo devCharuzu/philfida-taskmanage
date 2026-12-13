@@ -1,5 +1,5 @@
 import DialogSurface from '../components/DialogSurface'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, lazy, Suspense } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../store/useStore'
 import { useSync } from '../hooks/useSync'
@@ -18,6 +18,9 @@ import Lightbox from '../components/Lightbox'
 import UserManagement from '../components/UserManagement'
 import PersonalCalendarTab, { checkAndApplyScheduledPresence } from '../components/PersonalCalendarTab'
 
+const PhoneTests = import.meta.env.MODE === 'taskflow-pilot' && import.meta.env.VITE_ANDROID_PUSH === false
+  ? lazy(() => import('../components/PilotPhoneTests')) : null
+
 export default function DirectorPage() {
   const session    = useStore(s => s.session)
   const globalData = useStore(s => s.globalData)
@@ -28,6 +31,7 @@ export default function DirectorPage() {
   const [editTask,      setEditTask]      = useState(null)
   const [lightboxFile,  setLightboxFile]  = useState(null)
   const [drawerOpen,    setDrawerOpen]    = useState(false)
+  const [testing, setTesting] = useState(false)
   const [selected,      setSelected]      = useState([])
   const [bulkLoading,   setBulkLoading]   = useState(null)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
@@ -117,9 +121,11 @@ export default function DirectorPage() {
   const units         = [...new Set(nonDirectors.map(u => u.Unit || u.Office).filter(Boolean))]
 
   async function handleArchive(taskId, archived) {
-    await toggleArchive(taskId, archived)
-    await logHistory(taskId, archived ? 'Archived' : 'Restored', session?.Name || 'Director')
-    await sync()
+    try {
+      await toggleArchive(taskId, archived)
+      await logHistory(taskId, archived ? 'Archived' : 'Restored', session?.Name || 'Director')
+      await sync()
+    } catch (error) { window.alert(error.message || 'Could not change the archive.') }
   }
 
   function toggleSelect(taskId) {
@@ -131,14 +137,20 @@ export default function DirectorPage() {
   }
   async function handleBulkRestore() {
     setBulkLoading('restore')
-    await restoreTasks(selected)
-    await Promise.all(selected.map(id => logHistory(id, 'Restored', session?.Name || 'Director')))
-    setSelected([]); await sync(); setBulkLoading(null)
+    try {
+      await restoreTasks(selected)
+      await Promise.all(selected.map(id => logHistory(id, 'Restored', session?.Name || 'Director')))
+      setSelected([]); await sync()
+    } catch (error) { window.alert(error.message || 'Could not update archived tasks.') }
+    finally { setBulkLoading(null) }
   }
   async function handleBulkDelete() {
     setBulkLoading('delete')
-    await deleteTasks(selected)
-    setSelected([]); setDeleteConfirm(false); await sync(); setBulkLoading(null)
+    try {
+      await deleteTasks(selected)
+      setSelected([]); setDeleteConfirm(false); await sync()
+    } catch (error) { window.alert(error.message || 'Could not update archived tasks.') }
+    finally { setBulkLoading(null) }
   }
 
   const taskProps = {
@@ -154,6 +166,11 @@ export default function DirectorPage() {
           <div className="work-page">
             <TaskHeading title="Task monitor" onDispatch={() => { setDrawerOpen(true); personnelPanelRef.current?.close() }}>
               <PersonnelStatusPanel ref={personnelPanelRef} users={nonDirectors} />
+              {PhoneTests && <button type="button" aria-label="Phone tests" title="Phone tests"
+                className="btn-secondary flex items-center justify-center gap-2 text-sm h-10 px-2.5"
+                onClick={() => { personnelPanelRef.current?.close(); setTesting(true) }}>
+                <i className="bi bi-phone" aria-hidden="true" /><span className="hidden md:inline">Phone tests</span>
+              </button>}
             </TaskHeading>
             <TaskBrowser {...taskProps} tasks={activeTasks} units={units} search={filterSearch} setSearch={setFilterSearch} />
           </div>
@@ -188,7 +205,7 @@ export default function DirectorPage() {
             </div>
             <TaskList {...taskProps} title="Archived tasks" tasks={archivedTasks}
               empty={archiveSearch ? 'No archived tasks match your search.' : 'No archived tasks yet.'}
-              selected={selected} onSelect={toggleSelect} onDelete={async id => { await deleteTask(id); await sync() }} />
+              selected={selected} onSelect={toggleSelect} onDelete={async id => { try { await deleteTask(id); await sync() } catch (error) { window.alert(error.message) } }} />
           </div>
         )}
 
@@ -273,6 +290,9 @@ export default function DirectorPage() {
       )}
 
       {/* ── MODALS ── */}
+      {PhoneTests && testing && <Suspense fallback={<div role="status" className="fixed bottom-6 left-5 bg-white p-3 rounded-lg shadow">Loading phone tests…</div>}>
+        <PhoneTests director={session.ID} users={globalData.users} onClose={() => setTesting(false)} />
+      </Suspense>}
       {chat        && <ChatModal      taskId={chat.taskId} taskTitle={chat.taskTitle} onClose={() => setChat(null)} onSync={sync} />}
       {editTask    && <EditTaskModal  task={editTask}      onClose={() => setEditTask(null)} onSync={sync} />}
       {lightboxFile && <Lightbox      file={lightboxFile}  onClose={() => setLightboxFile(null)} />}

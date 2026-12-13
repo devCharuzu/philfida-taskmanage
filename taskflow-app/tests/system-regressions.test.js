@@ -224,16 +224,16 @@ test('travel and leave schedule writes explain a missing shared RPC and never hi
     assert.match(migrationSql, /NOTIFY pgrst, 'reload schema'/i)
     assert.deepEqual(rpcCalls, [
       {
-        name: 'user_save_presence_schedule',
-        args: { p_user_id: 'STAFF-1', p_verify_password: '', p_schedule: travelSchedule },
+        name: 'taskflow_session',
+        args: { p_token: null, p_action: 'save-schedule', p_input: { schedule: travelSchedule } },
       },
       {
-        name: 'user_save_presence_schedule',
-        args: { p_user_id: 'STAFF-1', p_verify_password: '', p_schedule: leaveSchedule },
+        name: 'taskflow_session',
+        args: { p_token: null, p_action: 'save-schedule', p_input: { schedule: leaveSchedule } },
       },
       {
-        name: 'user_cancel_presence_schedule',
-        args: { p_user_id: 'STAFF-1', p_verify_password: '', p_schedule_id: 'TRAVEL-1' },
+        name: 'taskflow_session',
+        args: { p_token: null, p_action: 'cancel-schedule', p_input: { scheduleId: 'TRAVEL-1' } },
       },
     ])
   } finally {
@@ -435,12 +435,15 @@ test('getData includes future availability schedules across account regions', as
 
   try {
     const { getData } = await server.ssrLoadModule('/src/lib/api.js')
+    const { storeAccess } = await server.ssrLoadModule('/src/lib/access.js')
+    await storeAccess({ token: 'opaque-grant', revoke: 'revocation-only' })
     const data = await getData('VIEWER-REGION-I', 'Region I')
+    assert.ok(!JSON.stringify(rpcCalls).includes(sessionPassword))
 
     assert.deepEqual(data.availabilitySchedules, [upcomingSchedule])
     assert.deepEqual(rpcCalls, [{
-      name: 'user_get_presence_schedules',
-      args: { p_user_id: 'VIEWER-REGION-I', p_verify_password: sessionPassword },
+      name: 'taskflow_session',
+      args: { p_token: 'opaque-grant', p_action: 'schedules', p_input: {} },
     }], 'the current account should authenticate before receiving the global schedule list')
     assert.equal(requestedFilters.has('PresenceSchedules'), false, 'the public client must not read schedule details directly')
   } finally {
@@ -455,6 +458,12 @@ test('dispatch creates one distinct task and notification per selected person', 
   let notificationId = 0
   let failHistoryWrites = false
   const fakeSupabase = {
+    rpc(name, args) {
+      assert.equal(name, 'taskflow_session')
+      assert.equal(args.p_action, 'notify')
+      inserts.push({ table: 'Notifications', payload: args.p_input })
+      return Promise.resolve({ data: { ID: ++notificationId }, error: null })
+    },
     from(table) {
       const query = {
         payload: null,
@@ -512,6 +521,7 @@ test('dispatch creates one distinct task and notification per selected person', 
         { empId: 'EMP-2', empName: 'Bailey Two' },
       ],
       title: 'Prepare the field report',
+      deadline: '2027-02-19T16:30',
       instructions: 'Please draft reply',
       actorName: 'Unit Head',
     })
@@ -520,6 +530,8 @@ test('dispatch creates one distinct task and notification per selected person', 
     const notifications = inserts.filter(entry => entry.table === 'Notifications')
     const history = inserts.filter(entry => entry.table === 'TaskHistory')
     assert.equal(tasks?.length, 2)
+    assert.equal(new Date(tasks[0].Deadline).toISOString(), '2027-02-19T08:30:00.000Z')
+    assert.match(tasks[0].Deadline, /Z$|[+-]\d{2}:\d{2}$/)
     assert.deepEqual(tasks.map(task => task.EmployeeID), ['EMP-1', 'EMP-2'])
     assert.equal(new Set(tasks.map(task => task.TaskID)).size, 2, 'each recipient needs a distinct task id')
     assert.equal(notifications.length, 2, 'each recipient should receive a task notification')
@@ -719,6 +731,9 @@ test('dispatch form renders accessible multi-select recipients and advance avail
     assert.match(markup, /Select available/)
     assert.match(markup, /Upcoming Official Travel/)
     assert.match(markup, /Dispatch to 0 people/)
+    assert.match(markup, /aria-label="Add photos"/)
+    assert.match(markup, /type="file" accept="image\/\*"/)
+    assert.match(markup, /aria-label="Attach files"/)
     const { default: DispatchAvailabilityConfirm } = await server.ssrLoadModule('/src/components/DispatchAvailabilityConfirm.jsx')
     const schedule = {
       ID: 'future-trip', Type: 'travel', StartDate: '2099-11-02', StartTime: '08:00:00',

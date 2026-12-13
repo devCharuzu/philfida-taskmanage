@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Staging PKCE only. The signed production app accepts the verified HTTPS App Link. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ph.gov.philfida.taskflow.staging" android:host="auth" android:path="/android/callback" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

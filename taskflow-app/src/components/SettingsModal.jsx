@@ -1,28 +1,23 @@
+import { AndroidAlerts, Release } from './AndroidSettings'
+import { android } from '../lib/platform'
 import DialogSurface from './DialogSurface'
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { isSoundEnabled, setSoundEnabled, playNotifSound } from '../lib/notifSound'
 import {
   permissionState, requestPermission, subscribeToPush, unsubscribeFromPush,
-  getSubscription, notificationsSupported, showLocalNotification,
+  getSubscription, notificationsSupported, showLocalNotification, desktopDisabled, disableDesktop,
 } from '../lib/notifications'
 import { savePushSubscription, removePushSubscription } from '../lib/api'
 import { useStore } from '../store/useStore'
 
-// ── Mobile app distribution ──────────────────────────────────
-// Android: free direct APK download. Place the built APK where this URL
-// points (e.g. public/downloads/taskflow.apk on the web host, or any file
-// host) and users install it directly — no Play Store needed.
-// iOS: Apple requires a $99/yr Developer account for ANY distribution
-// (TestFlight included); there is no free sideload on iOS. When ready,
-// replace IOS_URL with the TestFlight public link.
-const ANDROID_APK_URL = '/downloads/taskflow.apk'
 const IOS_URL = '' // e.g. 'https://testflight.apple.com/join/XXXXXX'
 
 export default function SettingsModal({ onClose, session }) {
   const updateSession = useStore(s => s.updateSession)
   const [soundOn, setSoundOn] = useState(isSoundEnabled())
   const [desktopState, setDesktopState] = useState(permissionState())
+  const [disabled, setDisabled] = useState(desktopDisabled)
   const [desktopBusy, setDesktopBusy] = useState(false)
   const [pushSubscribed, setPushSubscribed] = useState(false)
   const [desktopNote, setDesktopNote] = useState('')
@@ -32,9 +27,18 @@ export default function SettingsModal({ onClose, session }) {
   // the value captured at mount.
   useEffect(() => {
     let alive = true
-    const refresh = () => { if (alive) setDesktopState(permissionState()) }
+    const refresh = () => {
+      if (!alive) return
+      setDesktopState(permissionState())
+      setDisabled(desktopDisabled())
+    }
     refresh()
-    getSubscription().then(sub => { if (alive) setPushSubscribed(!!sub) }).catch(() => {})
+    getSubscription().then(async sub => {
+      if (alive && sub && !desktopDisabled() && permissionState() === 'granted') {
+        const saved = await savePushSubscription(sub.toJSON())
+        if (alive && !desktopDisabled()) setPushSubscribed(saved)
+      }
+    }).catch(() => {})
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', refresh)
     return () => {
@@ -48,7 +52,7 @@ export default function SettingsModal({ onClose, session }) {
   // optional upgrade that additionally covers "browser fully closed" — treating
   // it as a requirement meant the toggle refused to move whenever push was not
   // configured yet, with no explanation.
-  const desktopOn = desktopState === 'granted'
+  const desktopOn = !disabled && desktopState === 'granted'
 
   // Permission must be requested from a user gesture — Safari refuses otherwise.
   async function toggleDesktop(next) {
@@ -56,10 +60,12 @@ export default function SettingsModal({ onClose, session }) {
     setDesktopNote('')
     try {
       if (!next) {
+        disableDesktop(true)
+        setDisabled(true)
         const endpoint = await unsubscribeFromPush()
         if (endpoint) await removePushSubscription(endpoint)
         setPushSubscribed(false)
-        setDesktopNote('Background delivery off. To stop alerts entirely, block notifications for this site in your browser.')
+        setDesktopNote('Desktop alerts are off in this browser.')
         return
       }
 
@@ -75,11 +81,12 @@ export default function SettingsModal({ onClose, session }) {
 
       // Alerts are live from here. Try to upgrade to push, but never let a
       // failure roll back what already works.
+      disableDesktop(false)
+      setDisabled(false)
       const sub = await subscribeToPush()
-      if (sub) {
-        await savePushSubscription(session?.ID, sub)
-        setPushSubscribed(true)
-      } else {
+      const saved = !!sub && await savePushSubscription(sub)
+      setPushSubscribed(saved)
+      if (!saved) {
         setDesktopNote('Alerts are on while TaskFlow is open in a tab. Delivery with the browser closed still needs push setup on the server.')
       }
     } catch (e) {
@@ -147,6 +154,7 @@ export default function SettingsModal({ onClose, session }) {
             </button>
           </div>
 
+          <AndroidAlerts />
           {notificationsSupported() && (
             <div className="mt-2 rounded-xl border border-slate-200 p-3.5">
               <div className="flex items-center justify-between gap-3">
@@ -161,7 +169,7 @@ export default function SettingsModal({ onClose, session }) {
                         ? 'Blocked by your browser for this site.'
                         : desktopOn
                           ? (pushSubscribed
-                              ? 'On — reaches you even with the browser closed.'
+                              ? 'On while you’re signed in, even after closing this tab.'
                               : 'On while TaskFlow is open in a tab.')
                           : 'Get alerted while working in another tab or app.'}
                     </p>
@@ -221,14 +229,8 @@ export default function SettingsModal({ onClose, session }) {
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <a
-                href={ANDROID_APK_URL}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-green-700 px-3 py-2.5 text-[11px] font-bold uppercase tracking-wide text-white transition-colors hover:bg-green-800 active:scale-[0.98]"
-              >
-                <i className="bi bi-android2" aria-hidden="true" />
-                Android
-              </a>
+            <Release />
+            {!android && <div className="mt-3">
               {IOS_URL ? (
                 <a
                   href={IOS_URL}
@@ -245,10 +247,7 @@ export default function SettingsModal({ onClose, session }) {
                   iPhone soon
                 </span>
               )}
-            </div>
-            <p className="mb-0 mt-2.5 text-[10px] leading-snug text-slate-400">
-              Android installs directly from the download (free). iPhone version arrives via TestFlight.
-            </p>
+            </div>}
           </div>
 
           {/* slate-300 on white is roughly 1.9:1 — below any legibility floor. */}

@@ -1,3 +1,4 @@
+import { ImagePreview, isImagePath } from './Attachments'
 import { useState } from 'react'
 import { getUnreadCommentCount } from '../lib/api'
 import { normalizeStatus } from './PresenceToggle'
@@ -50,7 +51,7 @@ export function EmptyState({ children, icon = 'inbox' }) {
   )
 }
 
-export default function TaskList({ tasks, title, lane, empty, session, data, onChat, onEdit, onFile, onArchive, onDelete, selected, onSelect, onStatus, loading, unitMonitor }) {
+export default function TaskList({ tasks, title, lane, empty, expanded = false, session, data, onChat, onEdit, onFile, onArchive, onDelete, selected, onSelect, onStatus, loading, unitMonitor }) {
   const personal = !!onStatus
   return (
     <section className="task-group" aria-label={title || 'Assignments'}>
@@ -63,8 +64,8 @@ export default function TaskList({ tasks, title, lane, empty, session, data, onC
           {tasks.map(task => {
             const employee = data.users.find(u => String(u.ID) === String(task.EmployeeID))
             const history = data.history.filter(h => String(h.TaskID) === String(task.TaskID))
-            const unread = getUnreadCommentCount(data.comments, task.TaskID, session?.Name || '')
-            return <TaskEntry key={task.TaskID} {...{task, employee, history, unread, personal, unitMonitor,
+            const unread = getUnreadCommentCount(data.comments, task.TaskID, session?.Name || '', session?.ID)
+            return <TaskEntry expanded={expanded} key={task.TaskID} {...{task, employee, history, unread, personal, unitMonitor,
               onChat, onEdit, onFile, onArchive, onDelete, onSelect, onStatus}}
               checked={selected?.includes(task.TaskID)} busy={loading === task.TaskID} />
           })}
@@ -74,8 +75,8 @@ export default function TaskList({ tasks, title, lane, empty, session, data, onC
   )
 }
 
-function TaskEntry({ task, employee, history, unread, personal, unitMonitor, onChat, onEdit, onFile, onArchive, onDelete, onSelect, onStatus, checked, busy }) {
-  const [open, setOpen] = useState(false)
+function TaskEntry({ expanded, task, employee, history, unread, personal, unitMonitor, onChat, onEdit, onFile, onArchive, onDelete, onSelect, onStatus, checked, busy }) {
+  const [open, setOpen] = useState(expanded)
   const [confirm, setConfirm] = useState(false)
   const { TaskID: id, Status: status, Deadline: deadline, Priority: priority } = task
   const [icon, state] = statuses[status] || ['circle', status]
@@ -92,7 +93,7 @@ function TaskEntry({ task, employee, history, unread, personal, unitMonitor, onC
   const presence = normalizeStatus(employee?.Status)
   const due = deadline && new Date(deadline)
   const overdue = due && status !== 'Completed' && Date.now() >= due.getTime()
-  const dueTime = due && /[T ]\d{2}:\d{2}/.test(deadline) && due.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })
+  const dueTime = due && /[T ]\d{2}:\d{2}/.test(deadline) && due.toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' })
   const next = status === 'Assigned' ? 'Received' : status === 'Received' ? 'Completed' : null
   const change = () => onStatus(id, next)
   const toggle = () => { setOpen(!open); setConfirm(false) }
@@ -121,7 +122,7 @@ function TaskEntry({ task, employee, history, unread, personal, unitMonitor, onC
         </div>
         <div className="work-state"><span data-state={status}><i className={'bi bi-' + icon} aria-hidden="true" />{personal && status === 'Assigned' ? 'New' : state}</span></div>
         <div className={'work-date' + (overdue ? ' overdue' : '')}>
-          {deadline ? <time dateTime={deadline}><i className="bi bi-calendar4" aria-hidden="true" />{due.toLocaleDateString('en-PH', {month:'short', day:'numeric', year:'numeric'})}</time> : 'No deadline'}
+          {deadline ? <time dateTime={deadline}><i className="bi bi-calendar4" aria-hidden="true" />{due.toLocaleDateString('en-PH', {timeZone:'Asia/Manila', month:'short', day:'numeric', year:'numeric'})}</time> : 'No deadline'}
           {(overdue || dueTime) && <small>{[dueTime, overdue && 'Overdue'].filter(Boolean).join(' · ')}</small>}
         </div>
         <div className="work-actions">
@@ -141,10 +142,13 @@ function TaskEntry({ task, employee, history, unread, personal, unitMonitor, onC
             <div className="task-spec">{[priority, task.Category].filter(Boolean).join(' · ')}</div>
             <p>{task.Instructions || 'No additional instructions.'}</p>
             <div className="detail-buttons">
-              {files.map((url,i) => {
+              {files.map(url => {
                 let file = url.split('?')[0].split('/').pop() || 'Attachment'
                 try { file = decodeURIComponent(file) } catch { /* keep literal percent signs */ }
-                return <button key={i} onClick={() => onFile({url, name:file})}><i className="bi bi-paperclip" aria-hidden="true" />{file}</button>
+                return <button key={url} className="max-w-full" onClick={() => onFile({url, name:file})}>
+                  {isImagePath(url) ? <ImagePreview compact path={url} name={file} /> : <i className="bi bi-paperclip" aria-hidden="true" />}
+                  <span className="truncate">{file}</span>
+                </button>
               })}
             </div>
             {onEdit && <div className="detail-buttons">

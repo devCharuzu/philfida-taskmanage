@@ -66,3 +66,14 @@ taskflow-app/public/__seed.html
 
 # Never publish production exports nested under the frontend.
 taskflow-app/backups/*.sql
+
+# TaskFlow Android private configuration, build output and signing material
+google-services.json
+*.keystore
+*.jks
+*.apk
+*.aab
+taskflow-app/android/app/taskflow.properties
+
+# Local Supabase CLI metadata
+/supabase/.temp/
