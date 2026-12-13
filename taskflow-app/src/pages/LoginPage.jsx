@@ -93,7 +93,7 @@ export default function LoginPage() {
         setError('Google sign-in could not be verified. Contact your Director.')
       } else {
         const { user } = result
-        setSession({ ...user, _needsProfileSetup: !user.Designation && !user.Unit && !user.Office })
+        setSession({ ...user, _needsProfileSetup: !user.Designation && !user.Unit && !user.Office }, true)
       }
     }
     finish().catch(() => setError('Google sign-in was cancelled or expired. Please try again.'))
@@ -154,8 +154,8 @@ export default function LoginPage() {
         localStorage.removeItem('philfida_remember_id')
       }
 
-      // LoginRoute handles the same role and pending download for both sign-in methods.
-      setSession(result.user)
+      // Both sign-in methods start the same role-specific workspace.
+      setSession(result.user, true)
     } catch (error) {
       setError(error.message || 'Login failed. Please try again.')
     } finally {

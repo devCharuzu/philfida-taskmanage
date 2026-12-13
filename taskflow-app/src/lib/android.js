@@ -107,7 +107,7 @@ export function startAndroid() {
     if (isActive) { emit('browser-dismissed'); emit('taskflow-resume') }
   })
   App.addListener('backButton', () => {
-    const dialog = [...document.querySelectorAll('[role="dialog"]')].at(-1)
+    const dialog = document.querySelector('dialog[open]') || [...document.querySelectorAll('[role="dialog"]')].at(-1)
     if (dialog || document.querySelector('[aria-label="Notifications"][aria-expanded="true"]')) {
       (dialog || document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     } else if (location.pathname === '/android') window.history.back()

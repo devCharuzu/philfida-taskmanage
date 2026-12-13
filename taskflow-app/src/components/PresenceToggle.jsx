@@ -723,7 +723,7 @@ export default function PresenceToggle({ value, userId, onChange, onSync, size =
   return (
     <>
     <div>
-      <div className={`
+      <div data-tour="presence" className={`
         ${size === 'large'
           ? 'grid grid-cols-1 gap-2 w-full'
           : 'flex items-center gap-1.5 p-1 bg-white border border-slate-200 rounded-xl shadow-sm flex-shrink-0'}
@@ -731,7 +731,7 @@ export default function PresenceToggle({ value, userId, onChange, onSync, size =
         {OPTIONS.map(opt => {
           const isActive = displayValue === opt.value
           return (
-            <button key={opt.value} type="button"
+            <button key={opt.value} type="button" aria-pressed={isActive}
               onClick={() => handleClick(opt.value)}
               title={isActive ? `Currently: ${value}` : `Switch to ${opt.label}`}
               disabled={isActive || loading}

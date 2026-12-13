@@ -5,7 +5,7 @@ import { staging, production } from '../scripts/targets.mjs'
 
 export const releaseCheck = process.argv.includes('--release-offline')
 export const web = releaseCheck ? 'dist' : '.cache/enroll-web'
-export const apk = releaseCheck ? '.cache/check-1.6/assets/public' : '.cache/check-1.5/assets/public'
+export const apk = releaseCheck ? '.cache/check-1.7/assets/public' : '.cache/check-1.5/assets/public'
 export const previous = '.cache/check-1.4/assets/public'
 export const base = 'http://127.0.0.1:4176'
 export const button = (p,label)=>p.getByRole('button',{ name:label,exact:true })

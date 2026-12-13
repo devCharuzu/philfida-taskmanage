@@ -7,6 +7,31 @@ git already does. What it adds is the part git cannot recover: *what a change wa
 for*, *what else it touched* (SQL patches, Vercel env vars, Supabase state), and
 *what has to be undone alongside the code* so a revert actually lands.
 
+## [2026-12-14] TaskFlow 1.7 · guided workspace tour and mobile launch
+
+[Web workspace](https://caraga-tms.vercel.app/) · [Android update](https://caraga-tms.vercel.app/android)
+· Android version code 8 · SHA-256 `d078af9888d011c23fcaf2d5a323464105a9309c04631d23c3e00aca5532240c`
+
+The tour starts once per account and role on each device. Use **My profile →
+Settings → Workspace tour** to replay it or enable **Show at every sign-in**.
+The spotlight follows the visible control as the tour opens role-specific
+tabs, forms and settings. Back, Next, Skip tour and Escape work without
+submitting a task. Opening a notification takes priority over the tour.
+
+Selected navigation, filters, expanded tasks and checked recipients have
+stronger visual feedback. The new leaf and check mark appear on the web and
+Android launchers. Android fades the complete launch surface, with space around
+the icon for the system mask. The agency seal stays in the workspace.
+
+Verified with 62 automated tests, offline walkthroughs for four roles on both
+clients, an empty workspace, repeat sign-in and screen resizing. Android 15
+emulator checks covered installation over 1.6, cold launch and the login screen.
+The role checks used synthetic accounts. Physical-device testing remains open.
+
+**Recovery.** No database migration or server function changed. Restore the
+web deployment at `6da0667` and set `published=false` for version code 8 to
+offer 1.6 again. Devices already running build 8 require a newer signed build.
+
 ## [2026-12-14] Android downloads without a staff account
 
 Open [TaskFlow for Android](https://caraga-tms.vercel.app/android) from the sign-in

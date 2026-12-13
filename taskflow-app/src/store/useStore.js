@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { offerTour } from '../lib/tour.js'
 
 // Discard legacy snapshots, which could contain the employee's password.
 // Profiles stay in memory and are restored only after server validation.
@@ -17,11 +18,13 @@ export const useStore = create((set) => ({
   // ring animation instead of re-detecting "new" itself.
   notifyPulse: 0,
   bumpNotifyPulse: () => set((state) => ({ notifyPulse: state.notifyPulse + 1 })),
-  setSession: (session) => set(state => ({
+  tourActive: false,
+  setTourActive: tourActive => set({tourActive}),
+  setSession: (session, signedIn = false) => set(state => ({
     session,
-    ...(state.session?.ID !== session?.ID ? { globalData: emptyGlobalData() } : {}),
+    ...(state.session?.ID !== session?.ID ? { globalData: emptyGlobalData(), tourActive: offerTour(session, signedIn) } : {}),
   })),
-  clearSession: (signingOut = false) => set({ session: null, signingOut, globalData: emptyGlobalData() }),
+  clearSession: (signingOut = false) => set({ session: null, signingOut, tourActive:false, globalData: emptyGlobalData() }),
   setGlobalData: (data) => set((state) => ({
     globalData: typeof data === 'function' ? data(state.globalData) : data
   })),

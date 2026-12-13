@@ -452,7 +452,7 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
           </div>
         </div>
 
-        <div>
+        <div data-tour="attachments">
           <div className="label">Attachments</div>
           <AttachmentPicker accept={ACCEPT} setFiles={setFiles} disabled={loading} />
           <SelectedFiles files={files} setFiles={setFiles} disabled={loading} />

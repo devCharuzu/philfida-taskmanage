@@ -10,11 +10,14 @@ import {
 } from '../lib/notifications'
 import { savePushSubscription, removePushSubscription } from '../lib/api'
 import { useStore } from '../store/useStore'
+import { tourPreference, saveTourPreference } from '../lib/tour'
 
 const IOS_URL = '' // e.g. 'https://testflight.apple.com/join/XXXXXX'
 
-export default function SettingsModal({ onClose, session }) {
-  const updateSession = useStore(s => s.updateSession)
+export default function SettingsModal({ onClose, session, preview = false, previewRepeat = false, draft = false }) {
+  const startTour = useStore(s => s.setTourActive)
+  const [repeat, setRepeat] = useState(() => tourPreference(session) === 'always')
+  const [saveError, setSaveError] = useState(false)
   const [soundOn, setSoundOn] = useState(isSoundEnabled())
   const [desktopState, setDesktopState] = useState(permissionState())
   const [disabled, setDisabled] = useState(desktopDisabled)
@@ -26,6 +29,7 @@ export default function SettingsModal({ onClose, session }) {
   // open, so re-read it whenever the window regains focus rather than trusting
   // the value captured at mount.
   useEffect(() => {
+    if (preview) return
     let alive = true
     const refresh = () => {
       if (!alive) return
@@ -46,7 +50,7 @@ export default function SettingsModal({ onClose, session }) {
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [])
+  }, [preview])
 
   // Desktop alerts need only permission. A push subscription is a separate,
   // optional upgrade that additionally covers "browser fully closed" — treating
@@ -127,7 +131,26 @@ export default function SettingsModal({ onClose, session }) {
           </button>
         </div>
 
-        <div className="p-6">
+        <div className="p-5 overflow-y-auto overscroll-contain">
+
+          <section data-tour="tour-settings" className="tour-settings">
+            <div>
+              <h2>Workspace tour</h2>
+              <button type="button" onClick={() => {
+                if (draft && !window.confirm('Starting the tour will discard unsaved profile changes. Continue?')) return
+                onClose()
+                startTour(true)
+              }}><i className="bi bi-play-fill" aria-hidden="true" />Start tour</button>
+            </div>
+            <label>Show at every sign-in
+              <input type="checkbox" role="switch" checked={preview ? previewRepeat : repeat} onChange={event => {
+                const saved = saveTourPreference(session, event.target.checked)
+                setSaveError(!saved)
+                if (saved) setRepeat(event.target.checked)
+              }} />
+            </label>
+            {saveError && <p role="alert">Could not save preferences on this device.</p>}
+          </section>
 
           {/* Notifications section */}
           <p className="mb-2.5 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Notifications</p>
@@ -229,7 +252,7 @@ export default function SettingsModal({ onClose, session }) {
               </div>
             </div>
 
-            <Release />
+            {!preview && <Release />}
             {!android && <div className="mt-3">
               {IOS_URL ? (
                 <a

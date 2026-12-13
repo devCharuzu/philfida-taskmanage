@@ -21,6 +21,7 @@ export default function UpcomingAvailabilityPanel({ schedules = [] }) {
     }), [schedules])
 
   const session = useStore(s => s.session)
+  const touring = useStore(s => s.tourActive)
   const userId = session?.ID
   const [dontShow, setDontShow] = useState(false)
   const previousIds = useRef(new Set())
@@ -70,6 +71,7 @@ export default function UpcomingAvailabilityPanel({ schedules = [] }) {
     } catch { /* storage unavailable */ }
   }
 
+  if (touring) return null
   const now = getManilaDateTimeString()
   return (
     <>

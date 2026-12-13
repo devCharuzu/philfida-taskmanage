@@ -69,7 +69,7 @@ export async function showLocalNotification(title, body, url = '/') {
   const reg = await ensureServiceWorker()
   const options = {
     body,
-    icon: '/philfida-logo.png',
+    icon: '/taskflow-192.png',
     badge: '/philfida-logo.png',
     tag: id ? 'philfida-' + id : 'philfida-notification',
     renotify: !id,

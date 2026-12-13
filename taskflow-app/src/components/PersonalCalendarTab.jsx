@@ -610,7 +610,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                   </h5>
                   {!showAddForm && (
                     selectedDateStr >= todayStr ? (
-                      <button onClick={() => setShowAddForm(true)} className="text-[11px] font-semibold uppercase text-green-700 hover:text-green-900 flex items-center gap-1 select-none">
+                      <button data-tour="new-reminder" onClick={() => setShowAddForm(true)} className="text-[11px] font-semibold uppercase text-green-700 hover:text-green-900 flex items-center gap-1 select-none">
                         <i className="bi bi-plus-circle" /> Add New
                       </button>
                     ) : (

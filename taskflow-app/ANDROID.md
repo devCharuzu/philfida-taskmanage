@@ -5,7 +5,7 @@ The Android project bundles this React app from `dist`. The debug ID is
 `ph.gov.philfida.taskflow`. Each has its own registration in PhilFIDA TaskFlow.
 The web dashboard and Android app use the same Supabase project within each environment.
 
-## Production 1.6 · build 7
+## Production 1.7 · build 8
 
 Open [Get TaskFlow for Android](https://caraga-tms.vercel.app/android) in the
 phone browser or scan the QR code on the page. Download the APK without signing
@@ -23,9 +23,16 @@ the original signing identity. Store the production Firebase client file at
 `android/app/google-services.json`.
 
 After building both clients, extract `assets/public/*` from the signed APK to
-`.cache/check-1.6/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
+`.cache/check-1.7/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
 cold and warm Google returns. Verify sign-in and locked-screen notifications
 on an approved phone before treating delivery timing as measured.
+
+Run `node qa/tour.mjs --release-offline` to check the spotlights, tab
+navigation and tour preferences in both bundles with synthetic staff.
+Set `QA_SCREENSHOTS=1` for snapshots in `.cache/tour-checks/`. The tour is
+available under **My profile → Settings → Workspace tour**. Rebuild launcher
+and splash assets with `node scripts/app-icons.mjs` after changing the vector.
+Verify the new APK against the previous signed build before publishing.
 
 For a first-time setup, follow the [step-by-step Firebase tutorial](../FIREBASE_ANDROID_TUTORIAL.md) to register the test app, verify the configuration and send a locked-phone alert.
 

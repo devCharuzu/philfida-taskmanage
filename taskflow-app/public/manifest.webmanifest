@@ -5,10 +5,10 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
+  "background_color": "#053e32",
   "theme_color": "#053e32",
   "icons": [
-    { "src": "/philfida-logo.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/philfida-logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "/taskflow-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/taskflow-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

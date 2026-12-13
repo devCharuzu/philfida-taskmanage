@@ -460,7 +460,7 @@ export default function UserProfileTab({ presence, setPresence }) {
 
               <div className="p-5 space-y-2">
                 <button
-                  onClick={() => setSettingsOpen(true)}
+                  data-tour="settings" onClick={() => setSettingsOpen(true)}
                   className="group flex w-full items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
                   <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors group-hover:text-emerald-700">
@@ -628,7 +628,7 @@ export default function UserProfileTab({ presence, setPresence }) {
 
                   <div className="pt-6 flex justify-end">
                     <button
-                      type="submit"
+                      data-tour="save-profile" type="submit"
                       disabled={loading}
                       className="px-6 py-3 rounded-xl font-bold text-xs text-white uppercase tracking-widest shadow-md hover:shadow-lg transition-all w-full sm:w-auto min-w-[160px] bg-emerald-600 hover:bg-emerald-700 active:scale-95 flex items-center justify-center gap-2"
                     >
@@ -787,7 +787,9 @@ export default function UserProfileTab({ presence, setPresence }) {
         </div>
       </div>
 
-      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} session={session} />}
+      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} session={session}
+        draft={Boolean(password || confirmPassword || name !== (session.Name || '') || email !== (session.Email || '') ||
+          unit !== (session.Unit || session.Office || '') || designation !== (session.Designation || ''))} />}
 
       {/* ── Edit Presence Modal ── */}
       {editingReminder && (() => {

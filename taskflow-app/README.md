@@ -3,11 +3,20 @@
 [Caraga TMS](https://caraga-tms.vercel.app/) is the main application. Android
 packages the same React interface. Each environment has one Supabase backend
 for both clients. Use `npm run pilot:local` for development with the existing
-staging project. Anyone can download [Android 1.6](https://caraga-tms.vercel.app/android)
+staging project. Anyone can download [Android 1.7](https://caraga-tms.vercel.app/android)
 by button or QR code. Staff sign in or request an account in the app.
 
 See the [release notes](../CHANGELOG.md) and [Android build and notification guide](ANDROID.md).
 The [staging handoff](../STAGING.md) records the earlier pilot.
+
+### Workspace tour
+
+The first time you enter each workspace, select **Next** to follow the
+highlighted controls or **Skip tour** to get straight to work. To replay it,
+select your initials, then **Settings → Start tour**. The **Show at every
+sign-in** switch controls future logins for that account and role on this
+device. Turn it off to keep the tour manual. Web and Android save this
+choice separately.
 
 A comprehensive task management application for the Philippine Fiber Industry Development Authority (PhilFIDA). TaskFlow enables efficient task dispatch, tracking, and collaboration with role-based access control and real-time synchronization.
 

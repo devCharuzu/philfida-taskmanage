@@ -8,6 +8,7 @@ const OVERVIEW_CHARS = 320
 
 export default function AnnouncementPopup({ onOpenAnnouncements }) {
   const session = useStore(s => s.session)
+  const touring = useStore(s => s.tourActive)
   const [queue, setQueue] = useState([])
   const seen = useRef(new Set())
   const [dontShow, setDontShow] = useState(false)
@@ -15,7 +16,7 @@ export default function AnnouncementPopup({ onOpenAnnouncements }) {
 
   const [error, setError] = useState('')
   useEffect(() => {
-    if (!session?.ID) return
+    if (!session?.ID || touring) return
     let active = true
     let fetching = false
     const refresh = async () => {
@@ -47,11 +48,11 @@ export default function AnnouncementPopup({ onOpenAnnouncements }) {
       window.removeEventListener('taskflow-sync', refresh)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [session?.ID])
+  }, [session?.ID, touring])
 
   const item = queue[0]
   useEffect(() => { setDontShow(false); setError('') }, [item?.ID])
-  if (!item) return null
+  if (!item || touring) return null
 
   const body = item.Body || ''
   const isLong = body.length > OVERVIEW_CHARS

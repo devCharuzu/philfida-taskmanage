@@ -120,7 +120,7 @@ export function AndroidAlerts() {
     catch { setMessage('Could not update alerts. Check your connection and try again.') }
     finally { setSettings(alertChoices()); setBusy(false) }
   }
-  return <section className="mt-3 rounded-xl border border-slate-200 p-3.5 text-xs text-slate-600 space-y-3">
+  return <section data-tour="android-alerts" className="mt-3 rounded-xl border border-slate-200 p-3.5 text-xs text-slate-600 space-y-3">
     <h3 className="font-semibold text-sm text-slate-800">Android alerts</h3>
     {pushConfigured && <>
       <p>{pilot ? 'Staging sends task and chat alerts while you’re signed in. Your inbox works without notification permission.' : 'Get discreet alerts while signed in, even with your screen locked. Your inbox works without notification permission.'}</p>

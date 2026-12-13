@@ -1,0 +1,66 @@
+/* A transparent native modal keeps the live controls visible but prevents
+   accidental actions while the spotlight follows them across nested scrollers. */
+dialog.tour {
+  position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+  margin:0; padding:0; border:0; background:transparent; color:var(--ink);
+  overflow:hidden; overscroll-behavior:none; font:inherit;
+}
+dialog.tour::backdrop { background:transparent; }
+.tour:not([data-ready]) { background:#031a1570; }
+.tour:not([data-ready]) > * { visibility:hidden; }
+.tour-focus {
+  position:fixed; pointer-events:none; border-radius:12px;
+  box-shadow:0 0 0 3px var(--sun),0 0 0 6px #063b30,0 0 0 150vmax #051f1bbe;
+}
+.tour-card {
+  position:fixed; display:flex; flex-direction:column; border-radius:17px;
+  background:white; box-shadow:0 12px 36px #00171242; padding:10px 18px 15px;
+  outline:none; max-width:calc(100% - 24px);
+}
+.tour-card::before { content:''; position:absolute; width:15px; height:15px; background:white; transform:rotate(45deg); }
+.tour-card[data-arrow=top]::before { top:-7px; left:calc(var(--pointer) - 7px); }
+.tour-card[data-arrow=bottom]::before { bottom:-7px; left:calc(var(--pointer) - 7px); }
+.tour-card[data-arrow=left]::before { left:-7px; top:calc(var(--pointer) - 7px); }
+.tour-card[data-arrow=right]::before { right:-7px; top:calc(var(--pointer) - 7px); }
+.tour-head,.tour-actions,.tour-settings > div,.tour-settings label { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.tour-head { color:var(--green); font-size:12px; font-weight:650; flex:none; }
+.tour-head button { width:36px; height:36px; margin-right:-8px; color:var(--muted); font-size:15px; border-radius:50%; }
+.tour-head button:hover,.tour-actions button:not(.btn-primary):hover { background:var(--leaf); }
+.tour-copy { overflow-y:auto; overscroll-behavior:contain; min-height:0; }
+.tour-card h2 { font:750 20px/1.3 var(--display); color:var(--ink); margin-bottom:6px; }
+.tour-copy p { color:#425850; font-size:14px; line-height:1.5; margin:0; }
+.tour-copy label { display:flex; align-items:center; gap:9px; min-height:42px; font-weight:600; margin-top:4px; }
+.tour-copy label input { width:18px; height:18px; }
+.tour-actions { flex:none; justify-content:flex-end; margin-top:14px; }
+.tour-actions button { padding:0 12px; min-height:42px; border-radius:9px; font-weight:600; }
+.tour-actions button:not(.btn-primary) { color:var(--green); }
+.tour-actions .btn-primary { min-width:92px; }
+.tour-actions button:active,.tour-head button:active { box-shadow:inset 0 0 0 3px #ffc550; }
+@media(max-height:540px) {
+  .tour-card { padding:4px 13px 9px; }
+  .tour-head button { height:30px; }
+  .tour-card h2 { font-size:16px; margin-bottom:3px; }
+  .tour-copy p { font-size:13px; line-height:1.35; }
+  .tour-actions { margin-top:6px; }
+  .tour-actions button { min-height:34px; }
+}
+@media(max-width:360px) {
+  .tour-card { padding-inline:13px; }
+  .tour-actions { gap:2px; }
+  .tour-actions button { padding-inline:9px; }
+}
+body:has(.tour[open]) :is(.task-drawer,.desk-main > div,.settings-modal) { animation:none !important; }
+.settings-modal { display:flex; flex-direction:column; }
+.settings-modal > div:first-child { flex:none; background:var(--forest); }
+.tour-settings { padding:12px 14px; background:#eff8f3; border:1px solid #bfdfcf; border-radius:12px; margin-bottom:20px; }
+.tour-settings h2 { font-weight:700; color:var(--forest); font-size:15px; }
+.tour-settings button { display:flex; align-items:center; gap:3px; font-weight:650; font-size:13px; color:var(--green); min-height:38px; }
+.tour-settings button i { font-size:19px; }
+.tour-settings label { color:#344c41; font-size:13px; min-height:42px; cursor:pointer; }
+.tour-settings input { flex:none; width:44px; height:24px; appearance:none; background:#94a39c; border-radius:16px; cursor:pointer; }
+.tour-settings input::after { content:''; display:block; margin:2px; width:20px; height:20px; background:white; border-radius:50%; transition:transform .16s; }
+.tour-settings input:checked { background:var(--green); }
+.tour-settings input:checked::after { transform:translateX(20px); }
+.tour-actions button:first-child { margin-right:auto; }
+.tour-actions .btn-primary,.tour-actions .btn-primary:hover:not(:disabled) { background:var(--green); color:white; transform:none; transition:none; }
+.tour-actions .btn-primary:hover:not(:disabled) { background:var(--forest); }

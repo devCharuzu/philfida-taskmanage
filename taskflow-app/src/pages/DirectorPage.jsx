@@ -160,7 +160,7 @@ export default function DirectorPage() {
 
   return (
     <>
-      <Workspace tab={tab} setTab={setTab} badges={{ users: pendingUsers }}>
+      <Workspace tab={tab} setTab={setTab} setDrawerOpen={setDrawerOpen} badges={{ users: pendingUsers }}>
 
         {tab === 'monitor' && (
           <div className="work-page">

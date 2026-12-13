@@ -20,7 +20,7 @@ self.addEventListener('push', event => {
     payload?.kind === 'task' ? 'You have a task update.' : 'You have a new notification.'
   const tag = id ? 'philfida-' + id : 'philfida-notification'
   event.waitUntil(self.registration.showNotification('PHILFIDA TaskFlow', {
-    body, icon:'/philfida-logo.png', badge:'/philfida-logo.png',
+    body, icon:'/taskflow-192.png', badge:'/philfida-logo.png',
     tag, renotify:false, data:{ url:id ? '/?notification=' + id : '/' },
   }))
 })

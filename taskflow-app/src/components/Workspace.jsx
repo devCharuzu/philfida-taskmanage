@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useStore } from '../store/useStore'
 import NotificationBell from './NotificationBell'
+import WorkspaceTour from './WorkspaceTour'
 import { UpcomingAvailabilityButton } from './UpcomingAvailabilityPanel'
 
 const views = {
@@ -20,8 +21,9 @@ const navigation = {
   Records: ['monitor', 'calendar', 'announcements', 'archive'],
 }
 
-export default function Workspace({ tab, setTab, badges = {}, children }) {
+export default function Workspace({ tab, setTab, setDrawerOpen, badges = {}, children }) {
   const session = useStore(s => s.session)
+  const touring = useStore(s => s.tourActive)
   const schedules = useStore(s => s.globalData.availabilitySchedules)
   const main = useRef(null)
   const previous = useRef(tab)
@@ -32,9 +34,9 @@ export default function Workspace({ tab, setTab, badges = {}, children }) {
   useEffect(() => {
     if (previous.current === tab) return
     previous.current = tab
-    main.current?.focus({ preventScroll: true })
+    if (!touring) main.current?.focus({ preventScroll: true })
     main.current?.scrollTo({ top: 0, behavior: 'instant' })
-  }, [tab])
+  }, [tab, touring])
 
   function link(id, mobile = false) {
     const [icon, label, short] = views[id]
@@ -72,6 +74,7 @@ export default function Workspace({ tab, setTab, badges = {}, children }) {
         {children}
       </main>
       <nav className="desk-bottom" aria-label="Workspace">{links.map(id => link(id, true))}</nav>
+      {touring && <WorkspaceTour key={session.ID} session={session} tab={tab} setTab={setTab} setDrawerOpen={setDrawerOpen} />}
     </div>
   )
 }

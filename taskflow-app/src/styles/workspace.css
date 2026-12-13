@@ -32,7 +32,7 @@ input::placeholder, textarea::placeholder { color: #63726d; opacity: 1; }
   justify-content:center; gap: .6rem; border-radius: 9px; min-height: 42px;
   font-weight: 600; font-size: 14px; box-shadow: none; border: 1px solid transparent;
 }
-.btn-primary-gradient:hover, .btn-primary:hover { background: var(--forest); box-shadow: none; transform: none; }
+.btn-primary-gradient:hover, .btn-primary:hover:not(:disabled) { background: var(--forest); box-shadow: none; transform: none; }
 .btn-secondary { border-radius: 9px; font-weight:600; color:var(--ink); background: white; border: 1px solid #bbc9c3; }
 .btn-secondary:hover { background:var(--leaf); color:var(--forest); }
 @keyframes appear { from { opacity: .25; } to { opacity: 1; } }
@@ -291,3 +291,22 @@ button.person-name:hover { text-decoration:underline; }
 }
 
 .app-paused #root, .app-paused [role="dialog"] { visibility:hidden; }
+
+/* Persistent selection and immediate touch feedback share the same accent. */
+.desk-links [aria-current]::after,.desk-bottom [aria-current]::after {
+  content:''; position:absolute; bottom:-1px; height:3px; width:72%; background:var(--sun); border-radius:4px;
+}
+.desk-bottom [aria-current] { background:linear-gradient(var(--leaf),transparent); }
+.desk-bottom [aria-current]::after { bottom:auto; top:0; background:var(--green); }
+.desk-account[aria-current] .desk-initials { box-shadow:0 0 0 2px var(--forest),0 0 0 4px var(--sun); }
+.desk :is(button,[role=button]):active:not(:disabled),.settings-modal button:active {
+  box-shadow:inset 0 0 0 2px var(--sun); border-radius:8px;
+}
+.desk-schedule,.desk-account { min-height:44px; }
+.desk-tools button[aria-expanded=true] { color:var(--sun); background:#ffffff21; }
+@media (min-width:1001px) and (max-width:1120px) {
+  .desk-links { gap:13px; }
+  .desk-links button { font-size:13px; gap:5px; }
+  .desk-tools { gap:6px; }
+  .desk-schedule span { display:none; }
+}

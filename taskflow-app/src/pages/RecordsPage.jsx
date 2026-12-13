@@ -179,7 +179,7 @@ export default function RecordsPage() {
 
   return (
     <>
-      <Workspace tab={tab} setTab={setTab}>
+      <Workspace tab={tab} setTab={setTab} setDrawerOpen={setDrawerOpen}>
 
         {tab === 'monitor' && (
           <div className="work-page">
