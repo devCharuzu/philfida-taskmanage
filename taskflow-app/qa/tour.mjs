@@ -33,6 +33,7 @@ async function check(role, width, mobile, empty = false) {
       if(!['touch','schedules','calendar-list'].includes(action)) writes.push(action)
       return reply([])
     }
+    if(path==='taskflow_feedback' && req.postDataJSON().p_action==='count')return reply(0)
     if(path==='taskflow_revoke') return route.fulfill({status:204})
     if(req.method()!=='GET') writes.push(path)
     if(path==='Users')return reply([staff,teammate])

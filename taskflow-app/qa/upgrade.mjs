@@ -108,8 +108,11 @@ try {
   await db.exec('begin')
   for (let i=0; i<2; i++) await db.exec(sql('operations/provision-administrators.sql'))
   await db.exec(sql('tests/administrator.sql'))
+  await db.exec('begin')
+  await db.exec(sql('operations/provision-administrators.sql'))
+  await db.exec(sql('tests/suggestions.sql'))
   assert.deepEqual(await legacy(), existing)
-  console.log(`Reapplied upgrade. ${after.length} compatibility checks and seven SQL suites passed on synthetic records.`)
+  console.log(`Reapplied upgrade. ${after.length} compatibility checks and eight SQL suites passed on synthetic records.`)
 } catch (error) {
   console.error(error.message, error.where || '', error.code || '',error.position || '',error.detail || '')
   process.exitCode = 1

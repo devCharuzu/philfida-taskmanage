@@ -103,6 +103,14 @@ export async function staffAction(action, input) {
   return data
 }
 
+export async function feedback(action, input = {}) {
+  const { data, error } = await supabase.rpc('taskflow_feedback', {
+    p_token: credentials(), p_action: action, p_input: input,
+  })
+  if (error) throw error
+  return data
+}
+
 async function startSession(id, password, region) {
   const admin = administratorID(id)
   const { data, error } = await supabase.rpc(admin ? 'taskflow_admin_login' : 'taskflow_login', {

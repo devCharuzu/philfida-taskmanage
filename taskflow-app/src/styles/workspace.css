@@ -50,6 +50,16 @@ input::placeholder, textarea::placeholder { color: #63726d; opacity: 1; }
 .desk-logo small,.desk-person small { display:block; color:#c2ddcf; font-size:12px; margin-top:2px; font-weight:450; }
 .desk-links,.desk-tools,.desk-account,.desk-schedule,.desk-links button,.desk-bottom button { display:flex; align-items:center; justify-content:center; }
 .desk-links { gap:clamp(16px,2.1vw,36px); margin-inline:auto; }
+.desk-links:has(> :nth-child(6)) { gap:clamp(10px,1.1vw,18px); }
+.desk-links button { white-space:nowrap; }
+@media(min-width:1001px) and (max-width:1330px) {
+  .desk-bar:has(.desk-links > :nth-child(6)) { gap:14px; padding-inline:18px; }
+  .desk-bar:has(.desk-links > :nth-child(6)) .desk-person { display:none; }
+  .desk-links:has(> :nth-child(6)) button { font-size:13px; gap:4px; }
+}
+@media(max-width:390px) {
+  .desk-bottom:has(> :nth-child(6)) button { font-size:10px; min-width:0; }
+}
 .desk-links button,.desk-bottom button { gap:8px; font-size:14px; font-weight:500; color:#e2f0eb; min-height:44px; position:relative; }
 .desk-links i,.desk-bottom i { font-size:17px; transition:transform .2s ease; }
 .desk-links button:hover i,.desk-tools button:hover i { transform:translateY(-2px); }
@@ -155,7 +165,7 @@ button.person-name:hover { text-decoration:underline; }
   .user-grid > .person-card:first-child { border:0; }
 }
 @media(max-width:500px) {
-  .person-identity .desk-initials { display:none; }
+  .person-identity .desk-initials { width:32px; height:32px; }
   .person-card { grid-template-columns:minmax(0,1fr) 38px; grid-template-areas:"identity action" "unit unit" "role role" "status status"; gap:7px; }
 }
 .calendar-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(318px,34%); gap:22px; }

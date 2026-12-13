@@ -1,3 +1,4 @@
+import { Avatar } from './ProfilePhoto'
 import { AttachmentPicker, SelectedFiles } from './Attachments'
 import { useState } from 'react'
 import { useStore } from '../store/useStore'
@@ -260,6 +261,7 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {selectedEmployees.map(employee => (
                   <span key={employee.ID} className="inline-flex max-w-full items-center gap-1 rounded-full border border-green-200 bg-green-50 py-1 pl-2.5 pr-1 text-xs font-semibold text-green-900">
+                    <Avatar name={employee.Name} photo={employee.ProfilePic} className="w-5 h-5 grid place-items-center rounded-full bg-white text-[10px] flex-none" />
                     <span className="max-w-[180px] truncate">{employee.Name}</span>
                     <button type="button" onClick={() => toggleEmployee(employee.ID)} aria-label={`Remove ${employee.Name}`} className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-green-700 hover:bg-green-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600">
                       <i className="bi bi-x" aria-hidden="true" />
@@ -300,6 +302,7 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
                         aria-label={`Assign task to ${employee.Name}`}
                         className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-slate-300 text-green-700 focus:ring-green-600"
                       />
+                      <Avatar name={employee.Name} photo={employee.ProfilePic} className="w-7 h-7 grid place-items-center rounded-full bg-green-50 text-green-900 text-xs flex-none" />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
                           <StatusDot status={employee.Status || 'Available'} />

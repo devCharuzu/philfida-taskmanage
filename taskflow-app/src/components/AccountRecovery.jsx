@@ -9,6 +9,7 @@ export default function AccountRecovery({ initialID, onClose, onSuccess }) {
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [visible, setVisible] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function submit(event) {
@@ -37,8 +38,13 @@ export default function AccountRecovery({ initialID, onClose, onSuccess }) {
       <form onSubmit={submit} className="space-y-3">
         <label className="block text-sm">Employee ID or username<input className="input" required autoComplete="username" value={id} onChange={e => setID(e.target.value)} /></label>
         <label className="block text-sm">One-time code<input className="input" required autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} /></label>
-        <label className="block text-sm">New password · At least 15 characters<input className="input" required minLength={15} autoComplete="new-password" type="password" value={password} onChange={e => setPassword(e.target.value)} /></label>
-        <label className="block text-sm">Repeat password<input className="input" required autoComplete="new-password" type="password" value={confirm} onChange={e => setConfirm(e.target.value)} /></label>
+        <label className="block text-sm">New password · At least 15 characters<input className="input" required minLength={15} autoComplete="new-password" type={visible ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} /></label>
+        <label className="block text-sm">Repeat password<input className="input" required autoComplete="new-password" type={visible ? 'text' : 'password'} value={confirm} onChange={e => setConfirm(e.target.value)} /></label>
+        <button type="button" className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-800 min-h-10"
+          aria-pressed={visible} onClick={() => setVisible(show => !show)}>
+          <i className={visible ? 'bi bi-eye-slash' : 'bi bi-eye'} aria-hidden="true" />
+          {visible ? 'Hide passwords' : 'Show passwords'}
+        </button>
         {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
         <div className="flex gap-3 justify-end">
           <button className="btn-secondary" type="button" disabled={busy} onClick={onClose}>Cancel</button>

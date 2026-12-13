@@ -13,6 +13,10 @@ The [staging handoff](../STAGING.md) records the earlier pilot.
 
 See [regional access](../supabase/operations/REGIONAL-ACCESS.md) for activation and recovery. Administrators can edit staff across their own region, manage approvals, post updates and review diagnostics. Directors, Records and Unit Heads retain dispatch. All five roles can save a profile photo up to 10 MB from **My profile**.
 
+### Suggestions
+
+Staff use **Suggestions** or **Suggest** to send a bug or idea directly to the regional Administrator with up to five screenshots, 5 MB each. Administrators review these in **Suggestion inbox**. See the [Android guide](ANDROID.md) for the web and mobile controls.
+
 ### Android widget
 
 Choose **My profile → Settings → Home screen widget → Show my tasks**, then

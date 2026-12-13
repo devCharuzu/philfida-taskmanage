@@ -1,4 +1,4 @@
-import ProfilePhoto from './ProfilePhoto'
+import ProfilePhoto, { Avatar } from './ProfilePhoto'
 import { staffAction } from '../lib/api'
 import { passwordHint } from '../lib/enrollment'
 import { useState, useEffect, lazy, Suspense } from 'react'
@@ -687,8 +687,9 @@ export default function UserProfileTab({ presence, setPresence }) {
 
                 <div className="p-5">
                   {/* Director status summary */}
-                  <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5">
-                    <div className="min-w-0">
+                  <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3.5">
+                    <Avatar photo={director.ProfilePic} name={director.Name} />
+                    <div className="min-w-0 flex-auto">
                       <p className="mb-0 truncate text-sm font-bold leading-tight tracking-tight text-slate-900">{director.Name}</p>
                       <p className="mb-0 mt-1 text-[11px] text-slate-500 leading-tight">Approving Director</p>
                     </div>

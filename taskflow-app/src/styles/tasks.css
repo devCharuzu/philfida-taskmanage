@@ -121,7 +121,7 @@
 @container tasks (max-width:960px) {
   .work-row,.task-sheet:has(.task-step) .work-row { padding-inline:16px; gap:10px; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) 108px 95px 78px; }
   .task-sheet:has(.task-step) .work-row { grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) 108px 95px 166px; }
-  .work-owner > span { display:none; }
+  .work-owner > span { width:25px; height:25px; font-size:10px; }
 }
 @container tasks (max-width:910px) {
   .work-head { display:none; }

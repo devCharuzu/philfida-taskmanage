@@ -23,11 +23,17 @@ From 1.9.1 onward, **My profile → Settings → Update TaskFlow** starts an And
 
 To test the signed bundle, run `node qa/android-update.mjs --release-offline` after extracting the APK assets. The test simulates interruption, retry and returning to Settings. For the actual network check, run the debug instrumentation suite on an isolated Android emulator with `-e updateCode <published-code> -e updateBytes <size> -e updateHash <sha256>` passed to `adb shell am instrument -w`. The opt-in test downloads the public release into Downloads without a staff session.
 
+### Suggestions and bug reports
+
+Tap **Suggest** on Android or **Suggestions** on the web. Choose **Suggestion** or **Report a bug**, fill in Title and Subject, and optionally attach up to five PNG, JPG or WebP screenshots of up to 5 MB each. Images are resized to at most 2,560 pixels on the long side and saved as JPEGs. The signed-in account identifies the sender. No email is required. **My reports** shows the latest status.
+
+Administrators use **Inbox** on Android or **Suggestion inbox** on the web to open reports, view screenshots and choose **Open**, **In review** or **Resolved**. The badge counts open reports in the administrator’s region. Run `node qa/suggestions.mjs --release-offline` to check all roles on both built clients.
+
 ### Regional access and profile photos
 
 All five roles can use **My profile → Add photo**. Select a JPG, PNG or WebP up to 10 MB, check the square preview, then choose **Save photo**. The app stores a resized portrait. Use **Change photo** or **Remove** to replace or remove it.
 
-For the regional Administrator, install 1.9.1 and follow [first sign-in](../supabase/operations/REGIONAL-ACCESS.md). Existing staff can update in place. Run `node qa/administrator.mjs --release-offline` with both built clients to check the editor and upload limits against synthetic accounts.
+For the regional Administrator, install 1.9.1 and follow [first sign-in](../supabase/operations/REGIONAL-ACCESS.md). Select **Show passwords** during activation or recovery to reveal both entries. Existing staff can update in place. Run `node qa/administrator.mjs --release-offline` with both built clients to check the editor and upload limits against synthetic accounts.
 
 ### Home screen widget
 

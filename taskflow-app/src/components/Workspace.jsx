@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { Avatar } from './ProfilePhoto'
+import Suggestions from './Suggestions'
+import { feedback } from '../lib/api'
 import NotificationBell from './NotificationBell'
 import WorkspaceTour from './WorkspaceTour'
 import { UpcomingAvailabilityButton } from './UpcomingAvailabilityPanel'
@@ -11,16 +13,18 @@ const views = {
   calendar: ['calendar-event', 'Calendar', 'Calendar'],
   archive: ['archive', 'Archive', 'Archive'],
   announcements: ['megaphone', 'Announcements', 'News'],
+  suggestions: ['lightbulb', 'Suggestions', 'Suggest'],
+  inbox: ['envelope', 'Suggestion inbox', 'Inbox'],
   users: ['people', 'Users', 'Users'],
   profile: ['person', 'My profile', 'Profile'],
 }
 
 const navigation = {
-  Employee: ['my-tasks', 'calendar', 'announcements'],
-  'Unit Head': ['my-tasks', 'monitor', 'calendar', 'announcements'],
-  Administrator: ['users', 'monitor', 'calendar', 'announcements', 'archive'],
-  Director: ['monitor', 'calendar', 'announcements', 'archive', 'users'],
-  Records: ['monitor', 'calendar', 'announcements', 'archive'],
+  Employee: ['my-tasks', 'calendar', 'announcements', 'suggestions'],
+  'Unit Head': ['my-tasks', 'monitor', 'calendar', 'announcements', 'suggestions'],
+  Administrator: ['inbox', 'users', 'monitor', 'calendar', 'announcements', 'archive'],
+  Director: ['monitor', 'calendar', 'announcements', 'archive', 'suggestions', 'users'],
+  Records: ['monitor', 'calendar', 'announcements', 'archive', 'suggestions'],
 }
 
 export default function Workspace({ tab, setTab, setDrawerOpen, badges = {}, children }) {
@@ -31,6 +35,26 @@ export default function Workspace({ tab, setTab, setDrawerOpen, badges = {}, chi
   const previous = useRef(tab)
   const role = session?.Role
   const links = navigation[role] || navigation.Employee
+  const [openReports, setOpenReports] = useState(0)
+  useEffect(() => {
+    if (role !== 'Administrator') return
+    let active = true
+    async function refresh() {
+      if (document.hidden) return
+      try {
+        const value = await feedback('count')
+        if (active && Number.isInteger(value)) setOpenReports(value)
+      } catch { /* Opening the inbox offers a manual retry. */ }
+    }
+    refresh()
+    const timer = setInterval(refresh, 60000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      active = false
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [role, session?.ID])
 
 
   useEffect(() => {
@@ -43,11 +67,12 @@ export default function Workspace({ tab, setTab, setDrawerOpen, badges = {}, chi
   function link(id, mobile = false) {
     const [icon, label, short] = views[id]
     const current = tab === id
+    const count = id === 'inbox' ? openReports : badges[id]
     return (
       <button key={id} data-view={id} onClick={() => setTab(id)} aria-current={current ? 'page' : undefined} title={label}>
         <i className={'bi bi-' + icon + (current ? '-fill' : '')} aria-hidden="true" />
         <span>{mobile ? short : label}</span>
-        {badges[id] > 0 && <b>{badges[id] > 99 ? '99+' : badges[id]}</b>}
+        {count > 0 && <b>{count > 99 ? '99+' : count}</b>}
       </button>
     )
   }
@@ -73,7 +98,9 @@ export default function Workspace({ tab, setTab, setDrawerOpen, badges = {}, chi
         </div>
       </header>
       <main id="workspace" ref={main} tabIndex={-1} className="desk-main" aria-label={views[tab]?.[1]}>
-        {children}
+        {tab === 'suggestions' || tab === 'inbox'
+          ? <Suggestions key={session.ID} session={session} onCount={setOpenReports} />
+          : children}
       </main>
       <nav className="desk-bottom" aria-label="Workspace">{links.map(id => link(id, true))}</nav>
       {touring && <WorkspaceTour key={session.ID} session={session} tab={tab} setTab={setTab} setDrawerOpen={setDrawerOpen} />}

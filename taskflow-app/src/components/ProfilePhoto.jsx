@@ -1,12 +1,20 @@
 import { useRef, useState } from 'react'
 
+// Only fall back to a name for older messages and dispatches without an ID.
+export function rosterUser(users, id, name) {
+  if (id) return users.find(user => String(user.ID) === String(id))
+  if (!name) return
+  const matches = users.filter(user => user.Name?.trim() === name.trim())
+  if (matches.length === 1) return matches[0]
+}
+
 export function Avatar({ photo, name, className = 'desk-initials' }) {
   const [broken, setBroken] = useState(null)
   const initials = name?.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('')
   return <span className={className} aria-hidden="true">
     {photo && photo !== broken && /^data:image\/(jpeg|png|webp);base64,/.test(photo)
       ? <img alt="" src={photo} className="rounded-full w-full h-full object-cover" onError={() => setBroken(photo)} />
-      : initials}
+      : initials || '?'}
   </span>
 }
 

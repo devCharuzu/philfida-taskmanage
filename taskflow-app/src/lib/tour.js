@@ -88,7 +88,7 @@ export function tourSteps(role, { tasks = true, status = true, availability = tr
   }
   add('.desk-schedule', 'Travel and leave', 'Open the calendar icon in the header to review scheduled travel and leave before planning work.')
   add('[aria-label="Notifications"]', 'Check notifications', 'The bell opens your inbox. Filter alerts by type and select a task or chat alert to open the related work.')
-  visit('profile', 'Your profile', 'Select your initials to update your details, manage availability, open Settings or sign out.')
+  visit('profile', 'Your profile', 'Select your photo or initials to update your details, manage availability, open Settings or sign out.')
   add('[data-tour="presence"]', 'Set your availability', 'Choose Schedule Travel or Schedule Leave and confirm the dates. Switching back to Available can clear your schedules.')
   add('[data-tour="profile-photo"]', 'Your profile photo', 'Choose a JPG, PNG or WebP photo up to 10 MB. Check the square preview and select Save photo.')
   add('[data-tour="save-profile"]', 'Save your details', 'Check your name, office and designation in the profile form. Select Save changes to apply your edits.')

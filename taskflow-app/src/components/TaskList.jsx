@@ -1,4 +1,4 @@
-import { Avatar } from './ProfilePhoto'
+import { Avatar, rosterUser } from './ProfilePhoto'
 import { ImagePreview, isImagePath } from './Attachments'
 import { useState } from 'react'
 import { getUnreadCommentCount } from '../lib/api'
@@ -66,7 +66,7 @@ export default function TaskList({ tasks, title, lane, empty, expanded = false, 
             const employee = data.users.find(u => String(u.ID) === String(task.EmployeeID))
             const history = data.history.filter(h => String(h.TaskID) === String(task.TaskID))
             const unread = getUnreadCommentCount(data.comments, task.TaskID, session?.Name || '', session?.ID)
-            return <TaskEntry expanded={expanded} key={task.TaskID} {...{task, employee, history, unread, personal, unitMonitor,
+            return <TaskEntry users={data.users} expanded={expanded} key={task.TaskID} {...{task, employee, history, unread, personal, unitMonitor,
               onChat, onEdit, onFile, onArchive, onDelete, onSelect, onStatus}}
               checked={selected?.includes(task.TaskID)} busy={loading === task.TaskID} />
           })}
@@ -76,7 +76,7 @@ export default function TaskList({ tasks, title, lane, empty, expanded = false, 
   )
 }
 
-function TaskEntry({ expanded, task, employee, history, unread, personal, unitMonitor, onChat, onEdit, onFile, onArchive, onDelete, onSelect, onStatus, checked, busy }) {
+function TaskEntry({ users, expanded, task, employee, history, unread, personal, unitMonitor, onChat, onEdit, onFile, onArchive, onDelete, onSelect, onStatus, checked, busy }) {
   const [open, setOpen] = useState(expanded)
   const [confirm, setConfirm] = useState(false)
   const { TaskID: id, Status: status, Deadline: deadline, Priority: priority } = task
@@ -84,9 +84,10 @@ function TaskEntry({ expanded, task, employee, history, unread, personal, unitMo
   const title = task.Title?.replace(/^\[\s*[^\]]+\s*\]\s*/, '').trim() || task.Title || 'Untitled task'
   const doc = task.TaskNo || task.DocumentNo || task.Title?.match(/^\[([^\]]+)\]/)?.[1]
   const files = task.FileLink?.split('|').filter(Boolean) || []
-  const from = task.Instructions?.match(/^From:\s*(.+)$/im)?.[1] || history.find(h => h.Action === 'Dispatched')?.Actor
+  const dispatch = history.find(h => h.Action === 'Dispatched')
+  const from = task.Instructions?.match(/^From:\s*(.+)$/im)?.[1]?.trim() || dispatch?.Actor
   const name = personal ? from : task.EmployeeName
-  const initials = name?.trim().split(/\s+/).slice(0,2).map(w => w[0]).join('')
+  const owner = personal ? rosterUser(users, from === dispatch?.Actor ? dispatch?.ActorID : null, from) : employee
   const unit = employee?.Unit || employee?.Office
   const showPriority = priority && priority !== 'Normal'
   const showCategory = task.Category && task.Category !== 'General'
@@ -115,7 +116,7 @@ function TaskEntry({ expanded, task, employee, history, unread, personal, unitMo
           </button>
         </div>
         <div className="work-owner">
-          {initials && <Avatar className="" photo={personal ? null : employee?.ProfilePic} name={name} />}
+          {name && <Avatar className="" photo={owner?.ProfilePic} name={name} />}
           <div>
             {unitMonitor ? <UserStatusPopover key={employee?.Status} name={name} status={employee?.Status} chipClassName="work-name" /> : <strong><span className="owner-label">{personal ? 'From ' : 'To '}</span>{name || 'Unspecified'}</strong>}
             {!personal && <small>{[unit, presence !== 'Available' && presence].filter(Boolean).join(' · ')}</small>}

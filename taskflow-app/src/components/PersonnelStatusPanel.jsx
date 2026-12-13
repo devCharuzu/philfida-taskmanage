@@ -1,3 +1,4 @@
+import { Avatar } from './ProfilePhoto'
 import { android, openFile } from '../lib/platform'
 import DialogSurface from './DialogSurface'
 import { Availability } from './TaskList'
@@ -23,7 +24,8 @@ import { getSignedFileUrl, stripStatusMarkers } from '../lib/api'
  */
 const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users }, ref) {
   const [modalOpen, setModalOpen] = useState(false)
-  const [selected, setSelected] = useState(null)
+  const [selectedID, setSelected] = useState(null)
+  const selected = users.find(u => u.ID === selectedID)
   const [travelOrderSignedUrl, setTravelOrderSignedUrl] = useState('')
   const [travelOrderLoading, setTravelOrderLoading] = useState(false)
 
@@ -88,7 +90,7 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
                     {groups['Available'].map(u => (
                       <div key={u.ID} className="flex items-start gap-4 px-3 py-2.5 bg-emerald-50 rounded-lg border border-emerald-100 hover:border-emerald-200 transition-colors">
                         <div className="w-8 h-8 rounded-full bg-green-700 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
-                          {u.Name?.charAt(0) || '?'}
+                          <Avatar name={u.Name} photo={u.ProfilePic} className="w-full h-full grid place-items-center" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="font-semibold text-emerald-900 text-sm break-words leading-snug mb-0">{u.Name}</p>
@@ -113,11 +115,11 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
                       return (
                         <button
                           key={u.ID}
-                          onClick={() => setSelected(u)}
+                          onClick={() => setSelected(u.ID)}
                           className="flex items-start gap-4 px-3 py-2.5 bg-blue-50 rounded-lg border border-blue-100 hover:bg-blue-100 hover:border-blue-200 transition-colors text-left w-full"
                         >
                           <div className="w-8 h-8 rounded-full bg-blue-700 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
-                            {u.Name?.charAt(0) || '?'}
+                            <Avatar name={u.Name} photo={u.ProfilePic} className="w-full h-full grid place-items-center" />
                           </div>
                           <div className="min-w-0 flex-1">
                             <p className="font-semibold text-blue-900 text-sm break-words leading-snug mb-0">{u.Name}</p>
@@ -145,11 +147,11 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
                       return (
                         <button
                           key={u.ID}
-                          onClick={() => setSelected(u)}
+                          onClick={() => setSelected(u.ID)}
                           className="flex items-start gap-4 px-3 py-2.5 bg-red-50 rounded-lg border border-red-100 hover:bg-red-100 hover:border-red-200 transition-colors text-left w-full"
                         >
                           <div className="w-8 h-8 rounded-full bg-red-700 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
-                            {u.Name?.charAt(0) || '?'}
+                            <Avatar name={u.Name} photo={u.ProfilePic} className="w-full h-full grid place-items-center" />
                           </div>
                           <div className="min-w-0 flex-1">
                             <p className="font-semibold text-red-900 text-sm break-words leading-snug mb-0">{u.Name}</p>
@@ -188,7 +190,7 @@ const PersonnelStatusPanel = forwardRef(function PersonnelStatusPanel({ users },
             }`}>
               <div className="flex items-start gap-4">
                 <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
-                  <span className="text-white font-bold text-sm">{selected.Name?.charAt(0) || '?'}</span>
+                  <Avatar name={selected.Name} photo={selected.ProfilePic} className="w-full h-full grid place-items-center text-white font-bold text-sm" />
                 </div>
                 <div>
                   <p className="text-white font-bold text-sm leading-none mb-0">{selected.Name}</p>

@@ -1,3 +1,4 @@
+import { Avatar, rosterUser } from './ProfilePhoto'
 import { AttachmentPicker, SelectedFiles, ImagePreview, isImagePath } from './Attachments'
 import { EmptyState } from './TaskList'
 import DialogSurface from './DialogSurface'
@@ -34,7 +35,8 @@ function formatTime(date) {
 
 export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
   const session = useStore(s => s.session)
-  const comments = useStore(s => s.globalData.comments.filter(c => String(c.TaskID) === String(taskId)))
+  const users = useStore(s => s.globalData.users)
+  const comments = useStore(s => s.globalData.comments).filter(c => String(c.TaskID) === String(taskId))
 
   const [text, setText] = useState('')
   const [files, setFiles] = useState([])
@@ -399,11 +401,8 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
                         {/* Sender Name */}
                         {c.showSender && !isOwn && (
                           <div className="flex items-center gap-1.5 mb-1">
-                            <div className="w-5 h-5 rounded-full bg-green-600 flex items-center justify-center flex-shrink-0">
-                              <span className="text-[10px] font-bold text-white">
-                                {c.SenderName.charAt(0).toUpperCase()}
-                              </span>
-                            </div>
+                            <Avatar name={c.SenderName} photo={rosterUser(users, c.SenderID, c.SenderName)?.ProfilePic}
+                              className="w-6 h-6 rounded-full bg-green-600 grid place-items-center flex-shrink-0 text-[10px] font-bold text-white" />
                             <span className="text-[11px] font-semibold text-slate-500">{c.SenderName}</span>
                           </div>
                         )}

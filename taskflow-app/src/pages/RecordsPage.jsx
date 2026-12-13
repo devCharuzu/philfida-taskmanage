@@ -1,3 +1,4 @@
+import { Avatar } from '../components/ProfilePhoto'
 import DialogSurface from '../components/DialogSurface'
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
@@ -296,7 +297,7 @@ export default function RecordsPage() {
                      {personnelGroups[status].map(u => (
                        <div key={u.ID} className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
                          <div className="w-8 h-8 rounded-full bg-green-700 flex items-center justify-center text-white font-bold text-xs">
-                           {u.Name?.charAt(0)}
+                           <Avatar name={u.Name} photo={u.ProfilePic} className="w-full h-full grid place-items-center" />
                          </div>
                          <div className="min-w-0 flex-1">
                            <p className="font-semibold text-slate-800 text-sm truncate">{u.Name}</p>
