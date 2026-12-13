@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { createHash } from 'node:crypto'
 import { checkIdentity, publish } from '../scripts/release.mjs'
 import { backend } from '../server/backend.js'
-import { production, staging } from '../scripts/targets.mjs'
+import { production, staging, website } from '../scripts/targets.mjs'
 import handler, { deliverWebPush } from '../api/push-send.js'
 
 test('server clients reject mixed production, staging and preview targets', () => {
@@ -146,7 +146,8 @@ test('stable QR download redirects to a fresh published APK only, without a staf
   const originalFetch = globalThis.fetch
   const apk = production + '/storage/v1/object/sign/taskflow-releases/taskflow-7.apk?token=fixture'
   const req = {method:'GET', headers:{}, query:{path:'ignored'}}
-  const res = {setHeader(k,v){this[k]=v}, redirect(code,url){this.code=code; this.url=url}}
+  const res = {setHeader(k,v){this[k]=v}, redirect(code,url){this.code=code; this.url=url},
+    status(code){this.code=code; return this}, end(){}, json(result){this.result=result}}
   let data
   try {
     Object.assign(process.env,env)
@@ -161,7 +162,17 @@ test('stable QR download redirects to a fresh published APK only, without a staf
       assert.equal(res.code,302)
       assert.match(res['Cache-Control'],/no-store/)
       assert.equal(res.url,url===apk ? apk : '/android')
+      await androidRelease({...req,query:{version:'7'}},res)
+      assert.equal(res.code,url===apk ? 302 : 503, 'APK requests must never receive the HTML guide')
     }
+    data = {release:{version_code:7},url:apk}
+    await androidRelease({...req,query:{version:'6'}},res)
+    assert.equal(res.code,409, 'do not silently upgrade a different build during a retry')
+    const post = {method:'POST',body:{download:true}}
+    await androidRelease({...post,headers:{origin:'https://localhost'}},res)
+    assert.equal(res.result.url,website+'/android/download?version=7')
+    await androidRelease({...post,headers:{origin:website}},res)
+    assert.equal(res.result.url,apk)
   } finally {
     globalThis.fetch = originalFetch
     for (const [key,value] of Object.entries(saved)) {

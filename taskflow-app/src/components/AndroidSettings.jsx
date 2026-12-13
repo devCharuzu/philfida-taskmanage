@@ -3,7 +3,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { App } from '@capacitor/app'
-import { android, pilot, openFile, pushConfigured, site } from '../lib/platform'
+import { android, Device, pilot, openFile, pushConfigured, site } from '../lib/platform'
 import { alertChoices, enableAlerts, testAlert, clearAndroid } from '../lib/android'
 import { staffAction } from '../lib/api'
 
@@ -24,6 +24,60 @@ function DownloadCode() {
       value={window.location.origin + '/android/download'} level="M" size={205} marginSize={4} />
     <figcaption>Scan to download</figcaption>
   </figure>
+}
+
+function AndroidUpdate({ release }) {
+  const [transfer, setTransfer] = useState({ state: 'checking' })
+  const [attempt, setAttempt] = useState(0)
+  const [hint, setHint] = useState('')
+  useEffect(() => {
+    let active = true, timer
+    async function check(start) {
+      try {
+        const { version_code, bytes, sha256 } = release
+        const status = await Device.updateDownload({ version_code, bytes, sha256, start })
+        if (!active) return
+        setTransfer(status)
+        if (status.state === 'running' || status.state === 'waiting') {
+          timer = setTimeout(() => check(false), 1000)
+        }
+      } catch {
+        if (active) setTransfer({ state: 'failed' })
+      }
+    }
+    check(attempt > 0)
+    return () => { active = false; clearTimeout(timer) }
+  }, [attempt, release])
+
+  const { state, bytes } = transfer
+  if (state === 'complete') return <>
+    <p role="status">Saved to Downloads. Open the TaskFlow APK and tap Update.</p>
+    <button className="btn-primary w-full" onClick={() => Device.openDownloads()
+      .catch(() => setHint('Open the Files app and select Downloads.'))}>Open Downloads</button>
+    {hint && <p role="alert">{hint}</p>}
+  </>
+  const pending = state === 'running' || state === 'waiting'
+  const percent = Math.min(99, Math.floor(100 * (bytes || 0) / release.bytes))
+  return <>
+    {pending && <>
+      <progress className="w-full" aria-label="TaskFlow download" max="100" value={percent} />
+      <p role="status">{state === 'waiting' ? 'Paused. Android will retry automatically.' :
+        'Downloading TaskFlow… ' + percent + '%'} You can close Settings and return to check progress.</p>
+    </>}
+    {state === 'failed' && <p role="alert">The update could not be downloaded or verified. Check your connection and free space, then retry.</p>}
+    {!pending && <button className="btn-primary w-full" disabled={state === 'checking'} onClick={() => {
+      setTransfer({ state: 'checking' })
+      setAttempt(n => n + 1)
+    }}>
+      <i className="bi bi-android2" aria-hidden="true" />
+      {state === 'checking' ? 'Checking Downloads…' : state === 'failed' ? 'Retry download' : 'Update TaskFlow'}
+    </button>}
+    {(pending || state === 'failed') && <button className="underline" onClick={() =>
+      openFile(site + '/android').catch(() => setHint('Open ' + site + '/android in your browser.'))}>
+      Download in browser
+    </button>}
+    {hint && <p role="alert">{hint}</p>}
+  </>
 }
 
 export function Release({ page = false }) {
@@ -48,8 +102,7 @@ export function Release({ page = false }) {
     try {
       const info = await releaseInfo(true)
       if (!info.url || info.release?.sha256 !== release.sha256) throw Error()
-      if (android) await openFile(info.url)
-      else window.location.assign(info.url)
+      window.location.assign(info.url)
     } catch { setError('Download unavailable. Refresh and try again.') }
     finally { setBusy(false) }
   }
@@ -66,10 +119,11 @@ export function Release({ page = false }) {
       {release && !available && <p>TaskFlow is up to date.</p>}
       {available && <>
         {android && build < release.minimum_code && <p className="font-semibold text-amber-800">This version is no longer supported. Please update TaskFlow.</p>}
-        <button className="btn-primary w-full" onClick={download} disabled={busy}>
-          <i className="bi bi-android2" aria-hidden="true" />
-          {busy ? 'Preparing download…' : android ? 'Update TaskFlow' : 'Download Android app'}
-        </button>
+        {android ? <AndroidUpdate release={release} /> :
+          <button className="btn-primary w-full" onClick={download} disabled={busy}>
+            <i className="bi bi-android2" aria-hidden="true" />
+            {busy ? 'Preparing download…' : 'Download Android app'}
+          </button>}
         <p>Version {release.version_name} · {(release.bytes / 1048576).toFixed(1)} MB · APK</p>
         <details><summary className="cursor-pointer">Verify SHA-256</summary><code className="break-all">{release.sha256}</code></details>
         {!android && !page && <>

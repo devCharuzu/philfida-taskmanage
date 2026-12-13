@@ -1,5 +1,6 @@
 package ph.gov.philfida.taskflow;
 
+import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -112,6 +113,26 @@ public class TaskFlowDevice extends Plugin {
                 call.resolve(result);
             });
         } else call.resolve(result);
+    }
+
+    @PluginMethod public void updateDownload(PluginCall call) {
+        try {
+            Context context = getContext();
+            UpdateDownload update = new UpdateDownload(context, context.getString(R.string.update_host),
+                call.getInt("version_code", 0), call.getData().optLong("bytes", 0), call.getString("sha256"));
+            call.resolve(update.check(call.getBoolean("start", false)));
+        } catch (Exception e) {
+            call.reject("Cannot access Android downloads");
+        }
+    }
+
+    @PluginMethod public void openDownloads(PluginCall call) {
+        try {
+            getActivity().startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));
+            call.resolve();
+        } catch (RuntimeException e) {
+            call.reject("Open Downloads in the Files app");
+        }
     }
 
     @PluginMethod public void notificationSettings(PluginCall call) {

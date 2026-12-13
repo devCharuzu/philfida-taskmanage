@@ -7,6 +7,19 @@ git already does. What it adds is the part git cannot recover: *what a change wa
 for*, *what else it touched* (SQL patches, Vercel env vars, Supabase state), and
 *what has to be undone alongside the code* so a revert actually lands.
 
+## [2026-12-14] TaskFlow 1.9.1 · Android update downloads
+
+[Android update](https://caraga-tms.vercel.app/android) · build 11
+· SHA-256 `2c9ee69ed3bc6a1577b79bdb010de3948ef1ff25a87c68d2e55f49146b923485`
+
+**Settings → Update TaskFlow** previously opened a browser and stopped tracking the update before any bytes were saved. The signed URL expired after 60 seconds. In the release check, a delayed range request failed after 85 seconds while the QR route still worked.
+
+Android now queues the displayed version through the system download manager, reconnects when Settings reopens and verifies the size and SHA-256 before offering **Open Downloads**. Older Android clients receive a stable link that obtains a fresh signature when fetched. If an older browser still stalls, open the Android page directly to install 1.9.1.
+
+**Verification.** All 64 Node tests passed. The signed bundles passed the Settings simulation, public QR download, five-role, login, notification and tour checks. The Android 15 emulator downloaded build 10 with the new native code both immediately and after 67 seconds offline. Both copies matched the release digest. The signed build 11 installed over build 10 and launched.
+
+**Recovery.** Unpublish build 11 and restore the web deployment at `ecc632b` if needed. Devices already updated need a higher signed version. No database migration or environment change is required.
+
 ## [2026-12-14] TaskFlow 1.9 · Regional administrators and profile photos
 
 [Website](https://caraga-tms.vercel.app/) · [Android update](https://caraga-tms.vercel.app/android) · build 10

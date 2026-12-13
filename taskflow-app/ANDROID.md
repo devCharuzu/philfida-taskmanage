@@ -5,7 +5,7 @@ The Android project bundles this React app from `dist`. The debug ID is
 `ph.gov.philfida.taskflow`. Each has its own registration in PhilFIDA TaskFlow.
 The web dashboard and Android app use the same Supabase project within each environment.
 
-## Production 1.9 · build 10
+## Production 1.9.1 · build 11
 
 Open [Get TaskFlow for Android](https://caraga-tms.vercel.app/android) in the
 phone browser or scan the QR code on the page. Download the APK without signing
@@ -15,11 +15,19 @@ chat alerts in Settings. The app link for Google sign-in is
 `https://caraga-tms.vercel.app/android/callback`. Check the fingerprint at
 [Android App Links](https://caraga-tms.vercel.app/.well-known/assetlinks.json).
 
+### Updating from Settings
+
+If the download in an older version stalls, open [the Android page](https://caraga-tms.vercel.app/android) in the phone browser. Install the APK over the existing app and tap **Update**. Keep the existing app installed.
+
+From 1.9.1 onward, **My profile → Settings → Update TaskFlow** starts an Android download for the displayed version. Close Settings at any time and return to see progress. After TaskFlow checks the size and SHA-256, tap **Open Downloads**, select the TaskFlow APK for that build and tap **Update**. On failure, check connectivity and storage and tap **Retry download**. Reopen Settings to check for a newer build.
+
+To test the signed bundle, run `node qa/android-update.mjs --release-offline` after extracting the APK assets. The test simulates interruption, retry and returning to Settings. For the actual network check, run the debug instrumentation suite on an isolated Android emulator with `-e updateCode <published-code> -e updateBytes <size> -e updateHash <sha256>` passed to `adb shell am instrument -w`. The opt-in test downloads the public release into Downloads without a staff session.
+
 ### Regional access and profile photos
 
 All five roles can use **My profile → Add photo**. Select a JPG, PNG or WebP up to 10 MB, check the square preview, then choose **Save photo**. The app stores a resized portrait. Use **Change photo** or **Remove** to replace or remove it.
 
-For the regional Administrator, install 1.9 and follow [first sign-in](../supabase/operations/REGIONAL-ACCESS.md). Existing staff can update in place. Run `node qa/administrator.mjs --release-offline` with both built clients to check the editor and upload limits against synthetic accounts.
+For the regional Administrator, install 1.9.1 and follow [first sign-in](../supabase/operations/REGIONAL-ACCESS.md). Existing staff can update in place. Run `node qa/administrator.mjs --release-offline` with both built clients to check the editor and upload limits against synthetic accounts.
 
 ### Home screen widget
 
@@ -58,7 +66,7 @@ the original signing identity. Store the production Firebase client file at
 `android/app/google-services.json`.
 
 After building both clients, extract `assets/public/*` from the signed APK to
-`.cache/check-1.9/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
+`.cache/check-1.9.1/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
 cold and warm Google returns. Verify sign-in and locked-screen notifications
 on an approved phone before treating delivery timing as measured.
 

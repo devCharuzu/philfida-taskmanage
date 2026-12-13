@@ -12,6 +12,7 @@ android {
         versionCode = (System.getenv("TASKFLOW_VERSION_CODE") ?: "1").toInteger()
         versionName = System.getenv("TASKFLOW_VERSION_NAME") ?: "1.0"
         manifestPlaceholders = [taskflowHost: taskflow.getProperty("host", "unconfigured.invalid")]
+        resValue "string", "update_host", taskflow.getProperty("host", "unconfigured.invalid")
         resValue "string", "widget_project", taskflow.getProperty("project", "https://unconfigured.invalid")
         resValue "string", "widget_publishable", taskflow.getProperty("publishable", "unconfigured")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
