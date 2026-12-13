@@ -1,3 +1,4 @@
+import { homeWidget } from '../lib/widget'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -141,6 +142,71 @@ export function AndroidAlerts() {
       await clearAndroid(true)
       return 'Other sessions and Android alerts have been revoked.'
     })}>Revoke alerts and sign out other devices</button>
+    {message && <p role="status">{message}</p>}
+  </section>
+}
+
+export function HomeWidget({ session, preview }) {
+  const [widget, setWidget] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  useEffect(() => {
+    if (preview) return
+    let active = true
+    const check = () => homeWidget(session).then(result => {
+      if (active) {
+        setWidget(result)
+        if (result.installed) setMessage('')
+      }
+    }).catch(() => {
+      if (active) setMessage('Reopen TaskFlow to check your widget settings.')
+    })
+    check()
+    window.addEventListener('taskflow-resume', check)
+    return () => {
+      active = false
+      window.removeEventListener('taskflow-resume', check)
+    }
+  }, [session.ID, preview])
+
+  async function change(options) {
+    if (preview || busy) return
+    setBusy(true)
+    setMessage('')
+    try {
+      const result = await homeWidget(session, options)
+      setWidget(result)
+      if (options.pin && result.requested) setMessage('Confirm placement on your home screen.')
+    } catch {
+      setMessage('Could not update your widget. Please try again.')
+    } finally { setBusy(false) }
+  }
+
+  return <section className="mt-3 rounded-xl border border-slate-200 p-3.5 text-xs text-slate-600 space-y-3">
+    <h3 className="font-semibold text-sm text-slate-800">Home screen widget</h3>
+    <div aria-hidden="true" className="rounded-2xl px-3.5 py-3 text-white"
+      style={{ background: 'linear-gradient(105deg, #042f2a, #09644f)' }}>
+      <div className="flex items-center gap-1.5 font-bold text-sm">
+        <img src="/taskflow.svg" width="24" height="24" alt="" />
+        TaskFlow
+        <span className="ml-auto rounded-full bg-amber-300 px-2 py-0.5 text-emerald-950 text-[11px]">My tasks</span>
+        <i className="bi bi-arrow-clockwise ml-1" />
+      </div>
+      <div className="mt-2 font-semibold text-sm">Your next assignment</div>
+      <div className="mt-1 text-amber-200">Open tasks and deadlines</div>
+    </div>
+    <p>Anyone who can see your home screen can read up to five open task titles and deadlines while you’re signed in. Tap the refresh arrow for updates.</p>
+    <label data-tour="widget" className="flex min-h-10 items-center justify-between gap-2 font-semibold text-sm text-slate-800">
+      Show my tasks
+      <input type="checkbox" role="switch" className="w-5 h-5 accent-green-700" disabled={!widget || busy}
+        checked={!!widget?.enabled} onChange={event => change({enabled: event.target.checked})}/>
+    </label>
+    {widget?.enabled && (widget.installed
+      ? <p className="font-semibold text-green-800"><i className="bi bi-check-circle mr-1" aria-hidden="true" />Widget on home screen</p>
+      : <>
+        <button type="button" className="btn-primary w-full" disabled={busy} onClick={() => change({pin: true})}>Add to home screen</button>
+        <p>Or press and hold an empty space on your home screen, choose Widgets, then drag TaskFlow into place.</p>
+      </>)}
     {message && <p role="status">{message}</p>}
   </section>
 }

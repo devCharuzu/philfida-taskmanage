@@ -4,4 +4,11 @@
     <string name="title_activity_main">TaskFlow</string>
     <string name="package_name">ph.gov.philfida.taskflow</string>
     <string name="custom_url_scheme">ph.gov.philfida.taskflow</string>
+    <string name="widget_name">TaskFlow · My tasks</string>
+    <string name="widget_description">Your open tasks, upcoming deadlines and progress, with one-tap refresh.</string>
+    <string name="widget_tasks">My tasks</string>
+    <string name="widget_title">Your next assignment</string>
+    <string name="widget_subtitle">Open tasks and deadlines</string>
+    <string name="widget_hint">Tap to open TaskFlow</string>
+    <string name="widget_refresh">Refresh my tasks</string>
 </resources>

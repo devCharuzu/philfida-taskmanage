@@ -1,3 +1,4 @@
+import { homeWidget, widgetAvailable, widgetSignature } from '../lib/widget'
 import { logout } from '../lib/logout'
 import { android } from '../lib/platform'
 import { useEffect, useRef, useCallback } from 'react'
@@ -11,6 +12,7 @@ export function useSync() {
   // so presence-status changes don't trigger a full re-sync.
   const sessionId = useStore(s => s.session?.ID)
   const notifications = useStore(s => s.globalData.notifications)
+  const lastWidget = useRef(null)
   const seenUnreadIdsRef = useRef(null)
 
   // H1 FIX: Read store values inside the async body via getState() rather than
@@ -24,6 +26,12 @@ export function useSync() {
       const store = useStore.getState()
       if (data && store.session?.ID === session.ID) {
         store.setGlobalData(data)
+        if (widgetAvailable) {
+          const signature = widgetSignature(session.ID, data.tasks)
+          const sync = signature !== lastWidget.current
+          lastWidget.current = signature
+          void homeWidget(session, { sync }).catch(() => { lastWidget.current = null })
+        }
         const me = data.users.find(user => user.ID === session.ID)
         if (me && ['Name','Email','Unit','Office','Status','Designation'].some(key => me[key] !== store.session[key])) {
           store.updateSession(me)

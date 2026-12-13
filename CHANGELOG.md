@@ -7,6 +7,31 @@ git already does. What it adds is the part git cannot recover: *what a change wa
 for*, *what else it touched* (SQL patches, Vercel env vars, Supabase state), and
 *what has to be undone alongside the code* so a revert actually lands.
 
+## [2026-12-14] TaskFlow 1.8 · Android home screen widget
+
+[Android update](https://caraga-tms.vercel.app/android) · Android version code 9
+· SHA-256 `5cb1afdc5cf241bd39109a864dc155d13b22a8ba45ab17887e637f547fe3752e`
+
+Enable **My profile → Settings → Home screen widget → Show my tasks** and
+tap **Add to home screen**. The resizable green and gold widget shows the
+open count and fades between up to five of your open tasks in deadline order.
+Tap the arrow to refresh or the bar to open TaskFlow. The Android workspace
+tour points to the switch.
+
+The widget uses the current session with the existing profile and task
+access checks. Android can delay background refresh and idle cleanup.
+Signing out or turning the switch off clears the display.
+
+Checked 62 automated tests, native Android tests, the four-role tour on web
+and Android, and simulated Google returns. On the Android 15 emulator, tested
+the launcher, staging sync, a forced background job, empty assignments and
+sign-out using a temporary employee. Installed the signed update over 1.7.
+A physical phone and production staff credentials were not used.
+
+**Recovery.** No backend migration or server function changed. Revert the
+code to `c1f3c58` and set `published=false` for version code 9 to offer 1.7.
+Installed 1.8 clients need a new signed build with a higher code.
+
 ## [2026-12-14] TaskFlow 1.7 · guided workspace tour and mobile launch
 
 [Web workspace](https://caraga-tms.vercel.app/) · [Android update](https://caraga-tms.vercel.app/android)

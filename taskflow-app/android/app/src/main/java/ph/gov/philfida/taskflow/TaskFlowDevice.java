@@ -29,7 +29,7 @@ public class TaskFlowDevice extends Plugin {
         return getContext().getSharedPreferences(ALIAS, Context.MODE_PRIVATE);
     }
 
-    private synchronized SecretKey key() throws Exception {
+    private static synchronized SecretKey key() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
         if (store.containsAlias(ALIAS)) return (SecretKey) store.getKey(ALIAS, null);
@@ -42,6 +42,12 @@ public class TaskFlowDevice extends Plugin {
         return generator.generateKey();
     }
 
+    // Launcher failures must never prevent wiping or replacing credentials.
+    private void resetWidget() {
+        try { TaskWidget.clearSession(getContext()); }
+        catch (RuntimeException ignored) { /* Some devices have no widget host. */ }
+    }
+
     @PluginMethod public void set(PluginCall call) {
         try {
             String name = call.getString("key");
@@ -51,30 +57,61 @@ public class TaskFlowDevice extends Plugin {
             byte[] data = cipher.doFinal(call.getString("value").getBytes(StandardCharsets.UTF_8));
             String record = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + "." +
                 Base64.encodeToString(data, Base64.NO_WRAP);
+            if (TaskWidget.ACCESS.equals(name)) resetWidget();
             if (storage().edit().putString(name, record).commit()) call.resolve();
             else call.reject("Cannot save protected session");
         } catch (Exception e) { call.reject("Cannot protect session"); }
     }
 
+    static String readProtected(Context context, String name) throws Exception {
+        String record = context.getSharedPreferences(ALIAS, Context.MODE_PRIVATE).getString(name, null);
+        if (record == null) return null;
+        String[] parts = record.split("[.]");
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)));
+        cipher.updateAAD(name.getBytes(StandardCharsets.UTF_8));
+        return new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
+    }
+
     @PluginMethod public void get(PluginCall call) {
         String name = call.getString("key");
-        String record = storage().getString(name, null);
         JSObject result = new JSObject();
-        if (record != null) {
-            try {
-                String[] parts = record.split("[.]");
-                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-                cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)));
-                cipher.updateAAD(name.getBytes(StandardCharsets.UTF_8));
-                result.put("value", new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), StandardCharsets.UTF_8));
-            } catch (Exception e) { storage().edit().remove(name).apply(); }
+        try {
+            result.put("value", readProtected(getContext(), name));
+        } catch (Exception e) {
+            storage().edit().remove(name).apply();
+            if (TaskWidget.ACCESS.equals(name)) resetWidget();
         }
         call.resolve(result);
     }
 
     @PluginMethod public void remove(PluginCall call) {
+        if (TaskWidget.ACCESS.equals(call.getString("key"))) resetWidget();
         if (storage().edit().remove(call.getString("key")).commit()) call.resolve();
         else call.reject("Cannot remove protected session");
+    }
+
+    @PluginMethod public void widget(PluginCall call) {
+        String id = call.getString("staff");
+        if (id == null || id.isEmpty()) { call.reject("Sign in again"); return; }
+        Context context = getContext().getApplicationContext();
+        JSObject result = new JSObject();
+        boolean enabled;
+        try {
+            enabled = TaskWidget.configure(context, id, call.getBoolean("enabled"),
+                call.getData().optLong("lastActive", 0L), call.getBoolean("sync", false));
+            result.put("enabled", enabled);
+            result.put("installed", TaskWidget.installed(context));
+        } catch (RuntimeException e) {
+            call.reject("Widget unavailable");
+            return;
+        }
+        if (enabled && call.getBoolean("pin", false)) {
+            getActivity().runOnUiThread(() -> {
+                result.put("requested", TaskWidget.pin(getActivity()));
+                call.resolve(result);
+            });
+        } else call.resolve(result);
     }
 
     @PluginMethod public void notificationSettings(PluginCall call) {

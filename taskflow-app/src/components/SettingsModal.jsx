@@ -1,4 +1,5 @@
-import { AndroidAlerts, Release } from './AndroidSettings'
+import { widgetAvailable } from '../lib/widget'
+import { AndroidAlerts, HomeWidget, Release } from './AndroidSettings'
 import { android } from '../lib/platform'
 import DialogSurface from './DialogSurface'
 import { useState, useEffect } from 'react'
@@ -178,6 +179,7 @@ export default function SettingsModal({ onClose, session, preview = false, previ
           </div>
 
           <AndroidAlerts />
+          {widgetAvailable && <HomeWidget session={session} preview={preview} />}
           {notificationsSupported() && (
             <div className="mt-2 rounded-xl border border-slate-200 p-3.5">
               <div className="flex items-center justify-between gap-3">

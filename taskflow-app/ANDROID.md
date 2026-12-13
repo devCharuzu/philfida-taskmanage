@@ -5,7 +5,7 @@ The Android project bundles this React app from `dist`. The debug ID is
 `ph.gov.philfida.taskflow`. Each has its own registration in PhilFIDA TaskFlow.
 The web dashboard and Android app use the same Supabase project within each environment.
 
-## Production 1.7 · build 8
+## Production 1.8 · build 9
 
 Open [Get TaskFlow for Android](https://caraga-tms.vercel.app/android) in the
 phone browser or scan the QR code on the page. Download the APK without signing
@@ -15,6 +15,35 @@ chat alerts in Settings. The app link for Google sign-in is
 `https://caraga-tms.vercel.app/android/callback`. Check the fingerprint at
 [Android App Links](https://caraga-tms.vercel.app/.well-known/assetlinks.json).
 
+### Home screen widget
+
+In **My profile → Settings → Home screen widget**, enable **Show my tasks**.
+Tap **Add to home screen** and confirm placement. If the launcher does not
+offer placement, long-press an empty area of the home screen and open
+**Widgets → TaskFlow**. Drag the widget into place and resize as needed.
+
+The widget shows an open count and cycles every eight seconds through up to
+five assigned or received tasks. The nearest deadlines come first. Tap the
+arrow to refresh or the bar to open TaskFlow. Anyone looking at this home
+screen can see the titles and deadlines. Turn off **Show my tasks** or
+sign out to clear them. Remove the widget from the launcher to free the space.
+
+The app requests an update after changes to the employee’s open assignments.
+Android schedules network updates at approximately 15-minute intervals
+and may defer updates and idle cleanup. The widget verifies the current
+session and never extends the 30-minute inactivity limit. It uses the app's
+encrypted credentials and only retains an account hash and cutoff in its
+own preferences. The launcher holds the current display.
+
+After an Android debug build, run `./gradlew :app:connectedDebugAndroidTest`
+in `android/` on a test device. The optional launcher preview test accepts
+`-Pandroid.testInstrumentationRunnerArguments.widgetPreview=rotate` with a
+staging widget already pinned on an isolated emulator. Use `clear` to remove
+the sample display. Check refresh, account changes and sign-out against a
+disposable staging account.
+
+### Signing and verification
+
 On the signing Mac the protected keystore is in the user's Application Support
 directory under TaskFlow Production. Keychain service `ph.gov.philfida.taskflow.release`
 uses account `taskflow`. Keep recovery copies under agency control and retain
@@ -23,7 +52,7 @@ the original signing identity. Store the production Firebase client file at
 `android/app/google-services.json`.
 
 After building both clients, extract `assets/public/*` from the signed APK to
-`.cache/check-1.7/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
+`.cache/check-1.8/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
 cold and warm Google returns. Verify sign-in and locked-screen notifications
 on an approved phone before treating delivery timing as measured.
 

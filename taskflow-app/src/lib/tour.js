@@ -26,7 +26,7 @@ export function offerTour(user, signedIn) {
 
 // The step list is frozen when the user leaves the introduction. A background
 // sync must not change the current index. Missing optional controls are skipped.
-export function tourSteps(role, { tasks = true, status = true, availability = true, phone = false, desktop = true } = {}) {
+export function tourSteps(role, { tasks = true, status = true, availability = true, phone = false, widget = false, desktop = true } = {}) {
   const personal = role === 'Employee' || role === 'Unit Head'
   const office = role === 'Director' || role === 'Records'
   let tab = personal ? 'my-tasks' : 'monitor'
@@ -95,6 +95,7 @@ export function tourSteps(role, { tasks = true, status = true, availability = tr
   if (phone) add('[data-tour="android-alerts"]', 'Android alerts', 'Turn on Tasks or Chat and allow Android notifications. Use Send a test alert to check this phone.', 'settings')
   else if (desktop) add('[aria-label="Desktop alerts"]', 'Desktop alerts', 'Turn on Desktop alerts and allow notifications in this browser. You can switch the sound on or off separately.', 'settings')
   else add('[aria-label="Notification sound"]', 'Notification sound', 'Use this switch to play a chime when new alerts arrive. Preview sound lets you hear it.', 'settings')
+  if (widget) add('[data-tour="widget"]', 'Home screen widget', 'Turn on Show my tasks, then tap Add to home screen. The widget cycles through your next five open tasks. Tap the arrow to refresh.', 'settings')
   add('[data-tour="tour-settings"]', 'You’re ready', 'Use Start tour anytime in Settings. Turn on the option below to repeat the tour at each sign-in on this device.', 'settings')
   return steps
 }

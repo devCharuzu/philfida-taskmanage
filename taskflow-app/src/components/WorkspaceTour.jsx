@@ -1,3 +1,4 @@
+import { widgetAvailable } from '../lib/widget'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../store/useStore'
@@ -75,7 +76,7 @@ export default function WorkspaceTour({ session, tab, setTab, setDrawerOpen }) {
       setSteps(tourSteps(session.Role, {
         tasks: !!visible('.work-title'), status: !!visible('.task-step'),
         availability: !!visible('.availability button'),
-        phone: android && pushConfigured, desktop: !android && notificationsSupported(),
+        phone: android && pushConfigured, widget: widgetAvailable, desktop: !android && notificationsSupported(),
       }))
     }
     direction.current = by

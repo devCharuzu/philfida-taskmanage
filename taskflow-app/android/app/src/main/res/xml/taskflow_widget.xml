@@ -1,0 +1,8 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp" android:minHeight="110dp"
+    android:targetCellWidth="5" android:targetCellHeight="2"
+    android:minResizeWidth="215dp" android:minResizeHeight="105dp"
+    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
+    android:description="@string/widget_description"
+    android:initialLayout="@layout/taskflow_widget" android:previewLayout="@layout/taskflow_widget"
+    android:updatePeriodMillis="0" />

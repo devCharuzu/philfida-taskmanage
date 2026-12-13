@@ -5,7 +5,7 @@ import { staging, production } from '../scripts/targets.mjs'
 
 export const releaseCheck = process.argv.includes('--release-offline')
 export const web = releaseCheck ? 'dist' : '.cache/enroll-web'
-export const apk = releaseCheck ? '.cache/check-1.7/assets/public' : '.cache/check-1.5/assets/public'
+export const apk = releaseCheck ? '.cache/check-1.8/assets/public' : '.cache/check-1.5/assets/public'
 export const previous = '.cache/check-1.4/assets/public'
 export const base = 'http://127.0.0.1:4176'
 export const button = (p,label)=>p.getByRole('button',{ name:label,exact:true })
@@ -37,7 +37,7 @@ export async function openBuild(browser, root, faults, mockApi) {
   })
   if(mobile) await p.addInitScript(()=>{
     window.androidBridge = {}
-    const plugins = {TaskFlowDevice:['get','set','remove'], App:['getLaunchUrl'], Browser:['open'], PushNotifications:['removeAllDeliveredNotifications','unregister']}
+    const plugins = {TaskFlowDevice:['get','set','remove','widget'], App:['getLaunchUrl'], Browser:['open'], PushNotifications:['removeAllDeliveredNotifications','unregister']}
     window.Capacitor = {
       PluginHeaders:Object.entries(plugins).map(([name,methods])=>({name,methods:[
         {name:'addListener'},...methods.map(method=>({name:method,rtype:'promise'}))]})),
@@ -49,6 +49,13 @@ export async function openBuild(browser, root, faults, mockApi) {
         if(plugin==='Browser') window.openedLogin = options.url
         if(plugin==='App' && fn==='getLaunchUrl')return {url:sessionStorage.getItem('qaLaunchUrl')}
         if(plugin==='TaskFlowDevice') {
+          if(fn==='widget') {
+            const key = 'qa-widget-' + options.staff
+            if(options.enabled !== undefined) localStorage.setItem(key, String(options.enabled))
+            if(options.pin) window.qaWidgetPin = true
+            if(options.sync) window.qaWidgetSync = (window.qaWidgetSync || 0) + 1
+            return {enabled: localStorage.getItem(key) === 'true', installed:false, requested:!!options.pin}
+          }
           const key = 'qa-' + options.key
           if(fn==='get')return {value:localStorage.getItem(key)}
           if(fn==='set')localStorage.setItem(key,options.value)

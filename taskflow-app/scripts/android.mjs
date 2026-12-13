@@ -30,5 +30,8 @@ await build({ mode, plugins: [{
     .replace("connect-src 'self'", "connect-src 'self' " + origin.origin),
 }], define: { 'import.meta.env.VITE_ANDROID_PUSH': JSON.stringify(firebase) } })
 execFileSync('node_modules/.bin/cap', ['sync', 'android'], { stdio: 'inherit' })
-writeFileSync('android/app/taskflow.properties', 'host=' + origin.hostname + '\ntarget=' + (release ? 'release' : 'debug') + '\n')
+// The widget uses the same public project configuration as the bundled client.
+if (!/^sb_publishable_[a-zA-Z0-9_-]+$/.test(env.VITE_SUPABASE_PUBLISHABLE_KEY)) throw Error('Invalid publishable key')
+writeFileSync('android/app/taskflow.properties', 'host=' + origin.hostname + '\ntarget=' + (release ? 'release' : 'debug') +
+  '\nproject=' + env.VITE_SUPABASE_URL + '\npublishable=' + env.VITE_SUPABASE_PUBLISHABLE_KEY + '\n')
 if (target !== 'sync') execFileSync('./gradlew', [release ? 'assembleRelease' : 'assembleDebug'], { cwd: 'android', stdio: 'inherit' })
