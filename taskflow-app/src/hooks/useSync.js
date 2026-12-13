@@ -25,7 +25,7 @@ export function useSync() {
       const data = await getData(session.ID, session.Region || 'Central Office')
       const store = useStore.getState()
       if (data && store.session?.ID === session.ID) {
-        store.setGlobalData(data)
+        store.setGlobalData({ ...data, lastSync: Date.now() })
         if (widgetAvailable) {
           const signature = widgetSignature(session.ID, data.tasks)
           const sync = signature !== lastWidget.current
@@ -33,7 +33,7 @@ export function useSync() {
           void homeWidget(session, { sync }).catch(() => { lastWidget.current = null })
         }
         const me = data.users.find(user => user.ID === session.ID)
-        if (me && ['Name','Email','Unit','Office','Status','Designation'].some(key => me[key] !== store.session[key])) {
+        if (me && ['Name','Email','Unit','Office','Status','Designation','ProfilePic'].some(key => me[key] !== store.session[key])) {
           store.updateSession(me)
         }
       }

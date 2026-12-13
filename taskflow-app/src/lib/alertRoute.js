@@ -7,7 +7,7 @@ export function inboxRoute(note, session, data) {
   const owner = data.users.find(u => u.ID === task.EmployeeID && u.Region === task.Region)
   const unit = session.Unit || session.Office
   const manages = session.Role === 'Unit Head' && unit && [owner?.Unit, owner?.Office].includes(unit)
-  if (session.ID !== task.EmployeeID && !['Director', 'Records'].includes(session.Role) && !manages) return null
+  if (session.ID !== task.EmployeeID && !['Director', 'Administrator', 'Records'].includes(session.Role) && !manages) return null
   return { taskId: task.TaskID, kind: note.Type, id: note.ID }
 }
 

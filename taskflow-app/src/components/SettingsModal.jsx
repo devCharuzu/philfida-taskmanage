@@ -1,3 +1,4 @@
+import DeveloperTools from './DeveloperTools'
 import { widgetAvailable } from '../lib/widget'
 import { AndroidAlerts, HomeWidget, Release } from './AndroidSettings'
 import { android } from '../lib/platform'
@@ -178,6 +179,7 @@ export default function SettingsModal({ onClose, session, preview = false, previ
             </button>
           </div>
 
+          {session?.Role === 'Administrator' && !preview && <DeveloperTools region={session.Region} />}
           <AndroidAlerts />
           {widgetAvailable && <HomeWidget session={session} preview={preview} />}
           {notificationsSupported() && (

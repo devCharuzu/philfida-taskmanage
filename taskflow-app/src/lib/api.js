@@ -1,3 +1,4 @@
+import { administratorID } from './administrator'
 import { GOOGLE_REQUEST, completeGoogle, submitAccount, takeGoogleRequest } from './enrollment'
 import { activeSchedule, taskDeadline } from './calendar'
 import { staffFilePath } from './staffFetch'
@@ -103,8 +104,9 @@ export async function staffAction(action, input) {
 }
 
 async function startSession(id, password, region) {
-  const { data, error } = await supabase.rpc('taskflow_login', {
-    p_id: id, p_password: password, p_region: region,
+  const admin = administratorID(id)
+  const { data, error } = await supabase.rpc(admin ? 'taskflow_admin_login' : 'taskflow_login', {
+    p_id: admin || id, p_password: password, p_region: region,
   })
   if (error) throw Error('Staff sign-in is unavailable. Please try again or contact support.')
   if (data.error) return data
@@ -254,6 +256,7 @@ function makeTaskId() {
 }
 
 export async function createTasks({ recipients = [], title, instructions, priority, category, deadline, files, actorName = 'Director', priorityFlags = [], purposeCheckboxes = [], approvalAction = '' }) {
+  if (useStore.getState().session?.Role === 'Administrator') throw Error('Administrators cannot dispatch tasks.')
   const uniqueRecipients = [...new Map(
     recipients
       .filter(recipient => recipient?.empId != null && String(recipient.empId).trim())
@@ -458,7 +461,7 @@ export async function createNotification(userId, message, type = 'info', taskId 
 }
 
 // ── ANNOUNCEMENTS ──────────────────────────────────────────
-export const ANNOUNCEMENT_SENDER_ROLES = ['Director', 'Records', 'Unit Head']
+export const ANNOUNCEMENT_SENDER_ROLES = ['Administrator', 'Director', 'Records', 'Unit Head']
 export const canSendAnnouncements = (role) => ANNOUNCEMENT_SENDER_ROLES.includes(role)
 
 /** Posts an announcement to the chosen recipients. Role is re-checked in the

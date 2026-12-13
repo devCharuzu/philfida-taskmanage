@@ -51,7 +51,7 @@ export default function DirectorPasswordModal({
 
         <div className="p-5 space-y-4">
           <div>
-            <label className="label">Your Director Password</label>
+            <label className="label">Your password</label>
             <div className="relative">
               <input
                 className="input pr-10"

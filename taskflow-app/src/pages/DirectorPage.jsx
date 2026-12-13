@@ -26,7 +26,8 @@ export default function DirectorPage() {
   const globalData = useStore(s => s.globalData)
   const { sync }   = useSync()
 
-  const [tab,           setTab]           = useState('monitor')
+  const admin = session.Role === 'Administrator'
+  const [tab, setTab] = useState(admin ? 'users' : 'monitor')
   const [chat,          setChat]          = useState(null)
   const [editTask,      setEditTask]      = useState(null)
   const [lightboxFile,  setLightboxFile]  = useState(null)
@@ -116,8 +117,8 @@ export default function DirectorPage() {
     const q = archiveSearch.toLowerCase()
     return t.Title?.toLowerCase().includes(q) || t.EmployeeName?.toLowerCase().includes(q)
   })
-  const pendingUsers  = globalData.users.filter(u => u.AccountStatus === 'Pending' && u.Role !== 'Director').length
-  const nonDirectors  = globalData.users.filter(u => u.Role !== 'Director' && u.AccountStatus === 'Active')
+  const pendingUsers  = globalData.users.filter(u => u.AccountStatus === 'Pending' && !['Director', 'Administrator'].includes(u.Role)).length
+  const nonDirectors  = globalData.users.filter(u => !['Director', 'Administrator'].includes(u.Role) && u.AccountStatus === 'Active')
   const units         = [...new Set(nonDirectors.map(u => u.Unit || u.Office).filter(Boolean))]
 
   async function handleArchive(taskId, archived) {
@@ -164,9 +165,9 @@ export default function DirectorPage() {
 
         {tab === 'monitor' && (
           <div className="work-page">
-            <TaskHeading title="Task monitor" onDispatch={() => { setDrawerOpen(true); personnelPanelRef.current?.close() }}>
+            <TaskHeading title="Task monitor" onDispatch={admin ? undefined : () => { setDrawerOpen(true); personnelPanelRef.current?.close() }}>
               <PersonnelStatusPanel ref={personnelPanelRef} users={nonDirectors} />
-              {PhoneTests && <button type="button" aria-label="Phone tests" title="Phone tests"
+              {!admin && PhoneTests && <button type="button" aria-label="Phone tests" title="Phone tests"
                 className="btn-secondary flex items-center justify-center gap-2 text-sm h-10 px-2.5"
                 onClick={() => { personnelPanelRef.current?.close(); setTesting(true) }}>
                 <i className="bi bi-phone" aria-hidden="true" /><span className="hidden md:inline">Phone tests</span>
@@ -250,7 +251,7 @@ export default function DirectorPage() {
         </Workspace>
 
       {/* ── DISPATCH DRAWER (slide-in from right) ── */}
-      {drawerOpen && (
+      {!admin && drawerOpen && (
         <>
           <div id="drawer-backdrop" className="fixed inset-0 bg-black/40 z-40 backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />
           <DialogSurface aria-label="Dispatch task" onDismiss={() => setDrawerOpen(false)} id="drawer-content" className="task-drawer fixed right-0 top-0 h-full w-full bg-white z-50 flex flex-col shadow-2xl"
@@ -299,12 +300,12 @@ export default function DirectorPage() {
 
       {/* Global Print Preview Modal */}
 
-      <DispatchAvailabilityConfirm
+      {!admin && <DispatchAvailabilityConfirm
         dispatchConfirm={dispatchConfirm}
         pendingDispatch={pendingDispatch}
         onCancel={cancelDispatch}
         onConfirm={confirmDispatch}
-      />
+      />}
 
       {deleteConfirm && createPortal(
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">

@@ -7,6 +7,19 @@ git already does. What it adds is the part git cannot recover: *what a change wa
 for*, *what else it touched* (SQL patches, Vercel env vars, Supabase state), and
 *what has to be undone alongside the code* so a revert actually lands.
 
+## [2026-12-14] TaskFlow 1.9 · Regional administrators and profile photos
+
+[Website](https://caraga-tms.vercel.app/) · [Android update](https://caraga-tms.vercel.app/android) · build 10
+· SHA-256 `3f54d19ce187f0b5fdb2587abb3f152373c95b82452aa21b05a49c1380145470`
+
+**My profile → Add photo** accepts JPG, PNG and WebP up to 10 MB for all five roles. Review the square crop, then choose **Save photo**. The saved portrait is at most 320 pixels across. **Change photo** and **Remove** are available on both clients.
+
+Migration `20261213221156` adds regional administration, reserved usernames, a private code exchange and an activity log. Each Administrator can manage their region’s staff including its Director, approve requests, edit details and photos, initiate password recovery, post updates and use Developer tools. Administrators cannot create or assign work. Existing assignment scopes are unchanged.
+
+**Verification.** 64 Node tests, 25 database compatibility checks and seven SQL suites. Both release bundles passed the five-role browser walkthrough, 10 MB upload boundary, photo removal, editing and guided tour. The signed 1.9 update installed over 1.8 on an Android 15 emulator. Device tests used a separate debug package. No physical phone or real staff password was used.
+
+**Recovery.** Follow [regional access and recovery](supabase/operations/REGIONAL-ACCESS.md). Restore the web deployment at `e90fe65` and unpublish build 10. Devices already updated need a higher signed version.
+
 ## [2026-12-14] TaskFlow 1.8 · Android home screen widget
 
 [Android update](https://caraga-tms.vercel.app/android) · Android version code 9

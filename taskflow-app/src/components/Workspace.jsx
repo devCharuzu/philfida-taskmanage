@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useStore } from '../store/useStore'
+import { Avatar } from './ProfilePhoto'
 import NotificationBell from './NotificationBell'
 import WorkspaceTour from './WorkspaceTour'
 import { UpcomingAvailabilityButton } from './UpcomingAvailabilityPanel'
@@ -17,6 +18,7 @@ const views = {
 const navigation = {
   Employee: ['my-tasks', 'calendar', 'announcements'],
   'Unit Head': ['my-tasks', 'monitor', 'calendar', 'announcements'],
+  Administrator: ['users', 'monitor', 'calendar', 'announcements', 'archive'],
   Director: ['monitor', 'calendar', 'announcements', 'archive', 'users'],
   Records: ['monitor', 'calendar', 'announcements', 'archive'],
 }
@@ -29,7 +31,7 @@ export default function Workspace({ tab, setTab, setDrawerOpen, badges = {}, chi
   const previous = useRef(tab)
   const role = session?.Role
   const links = navigation[role] || navigation.Employee
-  const initials = session?.Name?.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('')
+
 
   useEffect(() => {
     if (previous.current === tab) return
@@ -64,7 +66,7 @@ export default function Workspace({ tab, setTab, setDrawerOpen, badges = {}, chi
           <NotificationBell />
           <button className="desk-account" data-view="profile" title="My profile" onClick={() => setTab('profile')}
             aria-current={tab === 'profile' ? 'page' : undefined}>
-            <span className="desk-initials">{initials}</span>
+            <Avatar photo={session.ProfilePic} name={session.Name} />
             <span className="sr-only">My profile </span>
             <span className="desk-person">{session?.Name}<small>{role === 'Employee' ? 'Unit Personnel' : role}</small></span>
           </button>

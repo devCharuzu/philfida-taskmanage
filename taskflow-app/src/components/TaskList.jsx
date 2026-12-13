@@ -1,3 +1,4 @@
+import { Avatar } from './ProfilePhoto'
 import { ImagePreview, isImagePath } from './Attachments'
 import { useState } from 'react'
 import { getUnreadCommentCount } from '../lib/api'
@@ -114,7 +115,7 @@ function TaskEntry({ expanded, task, employee, history, unread, personal, unitMo
           </button>
         </div>
         <div className="work-owner">
-          {initials && <span aria-hidden="true">{initials}</span>}
+          {initials && <Avatar className="" photo={personal ? null : employee?.ProfilePic} name={name} />}
           <div>
             {unitMonitor ? <UserStatusPopover key={employee?.Status} name={name} status={employee?.Status} chipClassName="work-name" /> : <strong><span className="owner-label">{personal ? 'From ' : 'To '}</span>{name || 'Unspecified'}</strong>}
             {!personal && <small>{[unit, presence !== 'Available' && presence].filter(Boolean).join(' · ')}</small>}

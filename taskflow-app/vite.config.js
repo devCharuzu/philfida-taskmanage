@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
+  define: { 'import.meta.env.VITE_WEB_REVISION': JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 8) || 'local') },
   plugins: [react(), {
     name: 'local-supabase-csp',
     configResolved(config) {

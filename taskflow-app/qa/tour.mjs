@@ -84,9 +84,9 @@ async function check(role, width, mobile, empty = false) {
       await page.waitForFunction(prev=>document.querySelector('.tour-head span')?.textContent!==prev,info.index,{timeout:2500})
     }
     assert.equal(seen.at(-1),'You’re ready')
-    assert.equal(seen.includes('Review pending accounts'),role==='Director')
-    assert.equal(seen.includes('Choose recipients'),role!=='Employee')
-    assert.equal(seen.includes('Search and restore'),['Director','Records'].includes(role))
+    assert.equal(seen.includes('Review pending accounts'),['Director','Administrator'].includes(role))
+    assert.equal(seen.includes('Choose recipients'),!['Employee','Administrator'].includes(role))
+    assert.equal(seen.includes('Search and restore'),['Director','Records','Administrator'].includes(role))
     assert.equal(seen.includes('Android alerts'),mobile)
     assert.equal(seen.includes('Home screen widget'),mobile)
     assert.equal(seen.includes('Chat about a task'),!empty)
@@ -99,6 +99,7 @@ async function check(role, width, mobile, empty = false) {
     await tour.waitFor({state:'detached'})
     await page.getByRole('button',{name:'Close scheduled availability'}).click()
     assert.equal(await page.locator('.desk-account').getAttribute('aria-current'),null)
+    if (role==='Administrator') await page.locator('[data-view=monitor]:visible').click()
     if (!empty) {
       await page.locator('.work-title').first().click()
       assert.equal(await page.locator('.work-title').first().getAttribute('aria-expanded'),'true')
@@ -157,7 +158,7 @@ async function check(role, width, mobile, empty = false) {
   } finally {await page.close()}
 }
 try {
-  for(const role of ['Director','Employee','Unit Head','Records']) {
+  for(const role of ['Director','Employee','Unit Head','Records','Administrator']) {
     await check(role,role==='Records'?1024:1366,false)
     if(!process.env.WEB_ONLY) await check(role,role==='Employee'?320:375,true)
   }

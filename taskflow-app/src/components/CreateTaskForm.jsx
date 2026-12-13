@@ -77,7 +77,7 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
   const [success,      setSuccess]      = useState('')
   const [error,        setError]        = useState('')
 
-  const employees    = users.filter(u => u.Role !== 'Director' && u.AccountStatus === 'Active')
+  const employees    = users.filter(u => !['Director', 'Administrator'].includes(u.Role) && u.AccountStatus === 'Active')
   const { recipients: selectedEmployees, warnings: availabilityWarnings } = getDispatchRecipients(
     employees, selectedEmpIds, availabilitySchedules,
   )

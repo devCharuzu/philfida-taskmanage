@@ -34,15 +34,16 @@ test('a tour runs once, respects sign-in vs refresh and keeps account and role p
 })
 
 test('guidance follows visible controls, permissions and platform', () => {
-  for(const role of ['Employee','Director','Unit Head','Records']) {
+  for(const role of ['Employee','Director','Unit Head','Records','Administrator']) {
     const steps = tourSteps(role,{phone:true})
     const has = name => steps.some(s => s.title===name)
+    assert.equal(has('Your profile photo'),true)
     assert.equal(has('Android alerts'),true)
     assert.equal(has('Desktop alerts'),false)
-    assert.equal(has('Review pending accounts'),role==='Director')
-    assert.equal(has('Review and send'),role!=='Employee')
+    assert.equal(has('Review pending accounts'),['Director','Administrator'].includes(role))
+    assert.equal(has('Review and send'),['Director','Records','Unit Head'].includes(role))
     assert.equal(has('Send an announcement'),role!=='Employee')
-    assert.equal(has('Search and restore'),['Director','Records'].includes(role))
+    assert.equal(has('Search and restore'),['Administrator','Director','Records'].includes(role))
     assert.equal(has('Update your progress'),['Employee','Unit Head'].includes(role))
     const empty = tourSteps(role,{tasks:false,availability:false})
     assert.ok(!empty.some(s=>s.selector.includes('work-title') || s.selector.includes('task-step') || s.selector.includes('Open chat')))

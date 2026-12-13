@@ -1,3 +1,5 @@
+import ProfilePhoto from './ProfilePhoto'
+import { staffAction } from '../lib/api'
 import { passwordHint } from '../lib/enrollment'
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { useStore } from '../store/useStore'
@@ -252,6 +254,24 @@ export default function UserProfileTab({ presence, setPresence }) {
     }
   }, [director?.Status])
 
+  async function savePhoto(photo) {
+    const id = session.ID
+    await staffAction('profile-photo', { photo })
+    const current = useStore.getState()
+    if (current.session?.ID !== id) return
+    current.updateSession({ ProfilePic: photo })
+    current.setGlobalData(data => ({ ...data, users: data.users.map(user => user.ID === id ? { ...user, ProfilePic: photo } : user) }))
+    window.dispatchEvent(new Event('taskflow-sync'))
+  }
+  async function answerEmail(accept) {
+    try {
+      await staffAction('email-answer', { accept, address: session.emailChange })
+      if (accept) return logout()
+      const { emailChange, ...profile } = session
+      setSession(profile)
+    } catch (err) { window.alert(err.message || 'Could not confirm this request.') }
+  }
+
   async function handleSubmit(e) {
     e.preventDefault()
     if (!name.trim()) {
@@ -274,7 +294,7 @@ export default function UserProfileTab({ presence, setPresence }) {
       await updateProfile(session.ID, {
         name: name.trim(),
         email: email.trim() || null,
-        unit: unit.trim() || null,
+        unit: session.Role === 'Director' && unit !== (session.Unit || session.Office || '') ? unit.trim() || null : undefined,
         designation: designation.trim() || null,
         password: password ? password.trim() : undefined,
       })
@@ -284,8 +304,8 @@ export default function UserProfileTab({ presence, setPresence }) {
         ...session,
         Name: name.trim(),
         Email: email.trim() || null,
-        Unit: unit.trim() || null,
-        Office: unit.trim() || null,
+        Unit: session.Role === 'Director' ? unit.trim() || null : session.Unit,
+        Office: session.Role === 'Director' ? unit.trim() || null : session.Office,
         Designation: designation.trim() || null,
       })
 
@@ -325,6 +345,15 @@ export default function UserProfileTab({ presence, setPresence }) {
 
             {/* Identity card */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div data-tour="profile-photo">
+                <ProfilePhoto name={session.Name} photo={session.ProfilePic} onSave={savePhoto} />
+              </div>
+              {Object.hasOwn(session, 'emailChange') && <section className="my-3 rounded-xl bg-amber-50 p-3 text-sm">
+                <strong>Confirm email change</strong>
+                <p>Your regional administrator requested {session.emailChange ? 'a change to ' + session.emailChange : 'removal of your address'}. Approve only if this is your request. You will need to sign in again.</p>
+                <button className="btn-primary" onClick={() => answerEmail(true)}>Approve change</button>
+                <button className="ml-3" onClick={() => answerEmail(false)}>Decline</button>
+              </section>}
               <h2 className="mb-0 text-base font-bold leading-tight tracking-tight text-slate-900">{session?.Name}</h2>
               <p className={`mb-0 mt-1 text-[11px] font-semibold uppercase tracking-wide ${roleTheme.roleText}`}>
                 {session?.Role || 'User'}

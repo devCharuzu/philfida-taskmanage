@@ -3,11 +3,15 @@
 [Caraga TMS](https://caraga-tms.vercel.app/) is the main application. Android
 packages the same React interface. Each environment has one Supabase backend
 for both clients. Use `npm run pilot:local` for development with the existing
-staging project. Anyone can download [Android 1.8](https://caraga-tms.vercel.app/android)
+staging project. Anyone can download [Android 1.9](https://caraga-tms.vercel.app/android)
 by button or QR code. Staff sign in or request an account in the app.
 
 See the [release notes](../CHANGELOG.md) and [Android build and notification guide](ANDROID.md).
 The [staging handoff](../STAGING.md) records the earlier pilot.
+
+### Regional administration and photos
+
+See [regional access](../supabase/operations/REGIONAL-ACCESS.md) for activation and recovery. Administrators can edit staff across their own region, manage approvals, post updates and review diagnostics. Directors, Records and Unit Heads retain dispatch. All five roles can save a profile photo up to 10 MB from **My profile**.
 
 ### Android widget
 

@@ -1,5 +1,9 @@
 # TaskFlow database and delivery
 
+## Production 1.9
+
+Apply only the incremental regional Administrator migration on top of 1.8. Provision the locked accounts with [the repeatable operation](operations/provision-administrators.sql) and use [the handoff procedure](operations/REGIONAL-ACCESS.md). Keep the code files private. New role and photo tests use [local fixtures](tests/administrator.sql) through `npm run test:upgrade`.
+
 ## Production 1.6
 
 The live database has an independent migration history. The December 13 UTC

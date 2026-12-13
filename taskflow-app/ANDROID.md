@@ -5,7 +5,7 @@ The Android project bundles this React app from `dist`. The debug ID is
 `ph.gov.philfida.taskflow`. Each has its own registration in PhilFIDA TaskFlow.
 The web dashboard and Android app use the same Supabase project within each environment.
 
-## Production 1.8 · build 9
+## Production 1.9 · build 10
 
 Open [Get TaskFlow for Android](https://caraga-tms.vercel.app/android) in the
 phone browser or scan the QR code on the page. Download the APK without signing
@@ -14,6 +14,12 @@ in and install it separately from the pilot. Open TaskFlow and sign in or choose
 chat alerts in Settings. The app link for Google sign-in is
 `https://caraga-tms.vercel.app/android/callback`. Check the fingerprint at
 [Android App Links](https://caraga-tms.vercel.app/.well-known/assetlinks.json).
+
+### Regional access and profile photos
+
+All five roles can use **My profile → Add photo**. Select a JPG, PNG or WebP up to 10 MB, check the square preview, then choose **Save photo**. The app stores a resized portrait. Use **Change photo** or **Remove** to replace or remove it.
+
+For the regional Administrator, install 1.9 and follow [first sign-in](../supabase/operations/REGIONAL-ACCESS.md). Existing staff can update in place. Run `node qa/administrator.mjs --release-offline` with both built clients to check the editor and upload limits against synthetic accounts.
 
 ### Home screen widget
 
@@ -52,7 +58,7 @@ the original signing identity. Store the production Firebase client file at
 `android/app/google-services.json`.
 
 After building both clients, extract `assets/public/*` from the signed APK to
-`.cache/check-1.8/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
+`.cache/check-1.9/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
 cold and warm Google returns. Verify sign-in and locked-screen notifications
 on an approved phone before treating delivery timing as measured.
 
@@ -169,7 +175,7 @@ member's own folder. Other participants can request temporary links for files
 referenced by a task or chat they can read. Use fictional test files only.
 
 Employee ID registration is available from **Create an account**. New accounts
-require Director approval. Closed-browser web push and release hosting
+require approval from a Director or regional Administrator. Closed-browser web push and release hosting
 require separate configuration. The pilot uses 15-second polling because the REST session header is unavailable
 to Realtime. The [hosted Supabase sender](../supabase/staging/SENDER.md)
 runs independently of both clients. Keep the local sender stopped unless

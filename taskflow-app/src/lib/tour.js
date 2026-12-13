@@ -28,7 +28,7 @@ export function offerTour(user, signedIn) {
 // sync must not change the current index. Missing optional controls are skipped.
 export function tourSteps(role, { tasks = true, status = true, availability = true, phone = false, widget = false, desktop = true } = {}) {
   const personal = role === 'Employee' || role === 'Unit Head'
-  const office = role === 'Director' || role === 'Records'
+  const office = ['Administrator', 'Director', 'Records'].includes(role)
   let tab = personal ? 'my-tasks' : 'monitor'
   const steps = []
   function add(selector, title, body, panel) {
@@ -63,7 +63,7 @@ export function tourSteps(role, { tasks = true, status = true, availability = tr
     visit('monitor', 'Monitor your unit', 'Use Monitor for your team’s assignments. Your own work stays in Tasks.')
     add('.work-source', 'Check the sender', 'Switch between From director, Records and My dispatches. Open My dispatches to edit or discuss tasks you sent.')
   }
-  if (role !== 'Employee') {
+  if (['Director', 'Records', 'Unit Head'].includes(role)) {
     add('.dispatch-action', 'Dispatch a task', 'Choose Dispatch to create assignments. The next steps preview the form without submitting it.')
     add('#task-title', 'Name the task', 'Enter a short title that tells the recipient what to do. Include enough detail to find it in search.', 'dispatch')
     add('.dispatch-people input[type=search]', 'Choose recipients', 'Search by name or unit, then check each recipient. Each person gets a separate assignment. Review any availability warnings.', 'dispatch')
@@ -82,7 +82,7 @@ export function tourSteps(role, { tasks = true, status = true, availability = tr
     visit('archive', 'Find archived work', 'Tasks moved out of Monitor are kept here. Archiving keeps the task and its history.')
     add('.archive-filter .task-search label', 'Search and restore', 'Search for an archived task. Select its checkbox and choose Restore to return it to Monitor. Permanent deletion cannot be undone.')
   }
-  if (role === 'Director') {
+  if (role === 'Director' || role === 'Administrator') {
     visit('users', 'Manage staff access', 'Open Users to review registrations, staff roles and account status.')
     add('.people-filters button:first-child', 'Review pending accounts', 'Choose Pending, verify the staff details and open the person’s actions menu to approve access. Use Active to manage existing accounts.')
   }
@@ -90,6 +90,7 @@ export function tourSteps(role, { tasks = true, status = true, availability = tr
   add('[aria-label="Notifications"]', 'Check notifications', 'The bell opens your inbox. Filter alerts by type and select a task or chat alert to open the related work.')
   visit('profile', 'Your profile', 'Select your initials to update your details, manage availability, open Settings or sign out.')
   add('[data-tour="presence"]', 'Set your availability', 'Choose Schedule Travel or Schedule Leave and confirm the dates. Switching back to Available can clear your schedules.')
+  add('[data-tour="profile-photo"]', 'Your profile photo', 'Choose a JPG, PNG or WebP photo up to 10 MB. Check the square preview and select Save photo.')
   add('[data-tour="save-profile"]', 'Save your details', 'Check your name, office and designation in the profile form. Select Save changes to apply your edits.')
   add('[data-tour="settings"]', 'Open Settings', 'Open Settings here to control notifications, check the Android version and replay this tour.')
   if (phone) add('[data-tour="android-alerts"]', 'Android alerts', 'Turn on Tasks or Chat and allow Android notifications. Use Send a test alert to check this phone.', 'settings')

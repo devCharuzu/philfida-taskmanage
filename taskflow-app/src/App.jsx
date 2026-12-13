@@ -57,6 +57,7 @@ function LoginRoute({ hydrated, error }) {
 
   // Already logged in — redirect to their dashboard
   if (session) {
+    if (session.Role === 'Administrator') return <Navigate to="/administrator" replace />
     if (session.Role === 'Director')       return <Navigate to="/director"  replace />
     if (session.Role === 'Records')        return <Navigate to="/records"   replace />
     if (session.Role === 'Unit Head')      return <Navigate to="/unithead"  replace />
@@ -115,6 +116,7 @@ export default function App() {
       <Route path="/"          element={<LoginRoute hydrated={hydrated} error={error} />} />
       <Route path="/dashboard" element={<ProtectedRoute hydrated={hydrated} error={error}><DashboardPage /></ProtectedRoute>} />
       <Route path="/unithead"  element={<ProtectedRoute role="Unit Head" hydrated={hydrated} error={error}><UnitHeadPage /></ProtectedRoute>} />
+      <Route path="/administrator" element={<ProtectedRoute role="Administrator" hydrated={hydrated} error={error}><DirectorPage /></ProtectedRoute>} />
       <Route path="/director"  element={<ProtectedRoute role="Director" hydrated={hydrated} error={error}><DirectorPage /></ProtectedRoute>} />
       <Route path="/records"   element={<ProtectedRoute role="Records" hydrated={hydrated} error={error}><RecordsPage /></ProtectedRoute>} />
       <Route path="*"          element={<Navigate to="/" replace />} />

@@ -10,7 +10,7 @@ export function getDispatchRecipients(users = [], selectedIds = [], schedules = 
   const selected = new Set(selectedIds.map(String))
   const recipients = users.filter(user =>
     selected.has(String(user.ID))
-    && user.Role !== 'Director'
+    && !['Director', 'Administrator'].includes(user.Role)
     && user.AccountStatus === 'Active'
   )
   const warnings = recipients

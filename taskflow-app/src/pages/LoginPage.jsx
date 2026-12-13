@@ -1,3 +1,5 @@
+import { administratorID } from '../lib/administrator'
+import AccountRecovery from '../components/AccountRecovery'
 import { Link } from 'react-router-dom'
 import { android, pilot } from '../lib/platform'
 import { passwordHint } from '../lib/enrollment'
@@ -11,6 +13,7 @@ const regions = pilot ? ['Region XIII'] : REGIONS
 
 export default function LoginPage() {
   const [tab, setTab] = useState('login')
+  const [recover, setRecover] = useState(false)
   const [loginId, setLoginId] = useState('')
   const [loginPass, setLoginPass] = useState('')
   const [googleRegion, setGoogleRegion] = useState(regions[0])
@@ -84,11 +87,11 @@ export default function LoginPage() {
       const result = await handleGoogleCallback(code)
       if (result.error === 'pending') {
         setReceipt(result.receipt || null)
-        setSuccess('Your Google account is pending Director approval. Sign in again after approval.')
+        setSuccess('Your Google account is pending regional approval. Sign in again after approval.')
       } else if (result.error === 'deactivated') {
         setError('Your account has been deactivated. Contact the Director.')
       } else if (result.error === 'region_unavailable') {
-        setError('This region has no active Director to approve new accounts.')
+        setError('This region has no active reviewer to approve new accounts.')
       } else if (result.error) {
         setError('Google sign-in could not be verified. Contact your Director.')
       } else {
@@ -128,6 +131,11 @@ export default function LoginPage() {
 
     try {
       // Staff IDs are unique. Resolve the region only after verifying the password.
+      if (administratorID(loginId) && loginPass === 'password') {
+        setLoginPass('')
+        setRecover(true)
+        return
+      }
       const result = await loginUser(loginId, loginPass, pilot ? regions[0] : null)
 
       if (result.error === 'invalid_credentials') {
@@ -135,7 +143,7 @@ export default function LoginPage() {
         return
       }
       if (result.error === 'pending') {
-        setError('Your account is pending approval by the Director. Please sign in again after approval.')
+        setError('Your account is pending approval by your Director or Administrator. Please sign in again after approval.')
         return
       }
       if (result.error === 'deactivated') {
@@ -187,7 +195,7 @@ export default function LoginPage() {
       const result = await registerUser({ id: regId, name: regName, email: regEmail, pass: regPass, region: regRegion })
       if (result.error === 'pending') {
         setReceipt(result.receipt)
-        setSuccess('Registration submitted. Your Director must approve your account before you can sign in.')
+        setSuccess('Registration submitted. A regional Director or Administrator must approve your account before you can sign in.')
         setLoginId(regId.trim())
         setLoginPass('')
         setTab('login')
@@ -195,7 +203,7 @@ export default function LoginPage() {
       } else if (result.error === 'exists') {
         setError('This Employee ID No. or Email is already registered.')
       } else if (result.error === 'region_unavailable') {
-        setError('This region has no active Director to approve new accounts.')
+        setError('This region has no active reviewer to approve new accounts.')
       } else {
         setError('Check your registration details and try again.')
       }
@@ -264,7 +272,7 @@ export default function LoginPage() {
           <div className="flex-1 min-w-0">
             <p className="font-bold text-xs leading-tight uppercase tracking-wider text-green-400">Account Approved</p>
             <p className="text-[11px] text-green-100 font-medium mt-1 leading-relaxed">
-              Your account has been approved by the Director. You can now sign in with your credentials.
+              Your account has been approved by your Director or Administrator. You can now sign in with your credentials.
             </p>
           </div>
           <button onClick={() => setApprovedToast(false)} className="text-green-300 hover:text-white flex-shrink-0" aria-label="Dismiss">
@@ -291,7 +299,7 @@ export default function LoginPage() {
         <div className="auth-form" key={tab}>
           {tab !== 'login' && <button className="auth-link auth-back" onClick={() => switchTab('login')}><i className="bi bi-arrow-left" aria-hidden="true" /> Back to sign in</button>}
           <h2 id="auth-title" tabIndex={-1}>{tab === 'login' ? 'Welcome back' : tab === 'google' ? 'Sign in with Google' : 'Create an account'}</h2>
-          <p className="auth-intro">{pilot ? 'Staging · Use test accounts only. Region XIII.' : tab === 'login' ? 'Sign in to your PhilFIDA workspace.' : tab === 'google' ? 'Select your region. This is only used for new accounts.' : 'Submit your details for Director approval.'}</p>
+          <p className="auth-intro">{pilot ? 'Staging · Use test accounts only. Region XIII.' : tab === 'login' ? 'Sign in to your PhilFIDA workspace.' : tab === 'google' ? 'Select your region. This is only used for new accounts.' : 'Submit your details for regional approval.'}</p>
 
                 {/* Alerts */}
                 {connectionError && (
@@ -337,7 +345,7 @@ export default function LoginPage() {
                     {/* Manual login form */}
                     <form onSubmit={handleLogin} className="space-y-4">
                       <div>
-                        <label htmlFor="login-id" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Employee ID</label>
+                        <label htmlFor="login-id" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Employee ID or username</label>
                         <div className="relative">
                           <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
                             <i className="bi bi-person text-base" aria-hidden="true" />
@@ -346,7 +354,7 @@ export default function LoginPage() {
                             id="login-id"
                             type="text"
                             className="with-icon"
-                            placeholder="Employee ID"
+                            placeholder="Employee ID or username"
                             value={loginId}
                             onChange={e => setLoginId(e.target.value)}
                             autoComplete="username"
@@ -412,6 +420,10 @@ export default function LoginPage() {
                         )}
                       </button>
                     </form>
+                    <button type="button" className="text-xs font-semibold text-green-800 w-full mt-3 py-1"
+                      onClick={() => setRecover(true)}>Activate account or reset password</button>
+                    {recover && <AccountRecovery initialID={loginId} onClose={() => setRecover(false)}
+                      onSuccess={id => { setRecover(false); setLoginId(id); setLoginPass(''); setError(''); setSuccess('Password saved. Sign in with your new password.') }} />}
 
               <div className="auth-rule">or</div>
                     <button
@@ -456,7 +468,7 @@ export default function LoginPage() {
                       </button>
                       {showApprovalInfo && (
                         <p className="text-xs sm:text-sm text-amber-900 leading-relaxed font-medium px-4 pb-4 -mt-1 pl-11">
-                          Your regional Director reviews new accounts. Keep this page open for up to 30 minutes to see approval, or sign in again later.
+                          Your regional Director or Administrator reviews new accounts. Keep this page open for up to 30 minutes to see approval, or sign in again later.
                         </p>
                       )}
                     </div>
