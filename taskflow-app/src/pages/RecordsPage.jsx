@@ -1,3 +1,4 @@
+import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import { Avatar } from '../components/ProfilePhoto'
 import DialogSurface from '../components/DialogSurface'
 import { useState, useEffect } from 'react'
@@ -23,7 +24,7 @@ export default function RecordsPage() {
   const globalData = useStore(s => s.globalData)
   const { sync }   = useSync()
 
-  const [tab,           setTab]           = useState('monitor')
+  const [tab,           setTab]           = useWorkspaceTab('monitor')
   const [chat,          setChat]          = useState(null)
   const [editTask,      setEditTask]      = useState(null)
   const [lightboxFile,  setLightboxFile]  = useState(null)
@@ -59,7 +60,7 @@ export default function RecordsPage() {
     const go = () => setTab('announcements')
     window.addEventListener('open-announcements', go)
     return () => window.removeEventListener('open-announcements', go)
-  }, [])
+  }, [setTab])
 
   useEffect(() => {
     if (session?.Status) setPresence(session.Status)
@@ -233,7 +234,7 @@ export default function RecordsPage() {
           {tab === 'announcements' && <AnnouncementsTab />}
 
           {tab === 'profile' && (
-            <UserProfileTab presence={presence} setPresence={setPresence} />
+            <UserProfileTab onSettings={() => setTab('settings')} presence={presence} setPresence={setPresence} />
           )}
 
         </Workspace>

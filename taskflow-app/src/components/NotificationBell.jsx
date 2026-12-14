@@ -1,3 +1,4 @@
+import { ReleaseAlert, useReleaseAlert } from './AndroidSettings'
 import { requestNotification } from '../lib/alertRoute'
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
@@ -21,7 +22,8 @@ export default function NotificationBell() {
   const globalData    = useStore(s => s.globalData)
   const setGlobalData = useStore(s => s.setGlobalData)
   const notifyPulse   = useStore(s => s.notifyPulse)
-  const notifications = globalData.notifications
+  const update = useReleaseAlert(session.ID)
+  const notifications = update ? [update, ...globalData.notifications] : globalData.notifications
   const unread         = notifications.filter(n => n.IsRead === 'FALSE')
 
   const filteredNotifications = notifications.filter(n => {
@@ -33,7 +35,8 @@ export default function NotificationBell() {
         default:       return true
       }
     })()
-    const matchesSearch = !search.trim() || n.Message.toLowerCase().includes(search.trim().toLowerCase())
+    const text = n.Type === 'update' ? 'App update ' + n.Message : n.Message
+    const matchesSearch = !search.trim() || text.toLowerCase().includes(search.trim().toLowerCase())
     return matchesFilter && matchesSearch
   })
 
@@ -148,6 +151,22 @@ export default function NotificationBell() {
   }
 
   useEffect(() => {
+    if (!update?.tap) return
+    setFilter('all')
+    setSearch('')
+    setLimit(5)
+    update.mark()
+    openDropdown()
+    if (portalRef.current) portalRef.current.querySelector('.overflow-y-auto')?.scrollTo(0,0)
+  }, [update?.tap])
+
+  useEffect(() => {
+    if (!open) return
+    window.addEventListener('resize', openDropdown)
+    return () => window.removeEventListener('resize', openDropdown)
+  }, [open])
+
+  useEffect(() => {
     const show = () => { if (btnRef.current?.getClientRects().length) openDropdown() }
     window.addEventListener('open-inbox', show)
     return () => window.removeEventListener('open-inbox', show)
@@ -167,14 +186,18 @@ export default function NotificationBell() {
     setBusy(true)
     const chatIds = unread.filter(n => n.Type === 'chat' && n.TaskID).map(n => String(n.TaskID))
     markChatReadForTaskIds([...new Set(chatIds)])
-    await markAllRead()
+    update?.mark()
+    if (globalData.notifications.length) await markAllRead()
     setBusy(false)
   }
 
   async function handleClear() {
     setBusy(true)
-    await clearNotifications(session.ID)
-    setGlobalData({ ...globalData, notifications: [] })
+    update?.mark('cleared')
+    if (globalData.notifications.length) {
+      await clearNotifications(session.ID)
+      setGlobalData(data => ({ ...data, notifications: data.notifications.filter(n => !globalData.notifications.some(old => old.ID === n.ID)) }))
+    }
     setBusy(false)
     setOpen(false)
   }
@@ -208,8 +231,8 @@ export default function NotificationBell() {
       </button>
 
       {open && createPortal(
-        <div ref={portalRef} className="nd-in fixed bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex flex-col z-modal"
-          style={{ top: pos.top, left: pos.left, width: Math.min(360, window.innerWidth - 16), maxHeight: `calc(100vh - ${pos.top}px - 16px)` }}>
+        <div ref={portalRef} className="nd-in taskflow-inbox fixed bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex flex-col z-modal"
+          style={{ top: pos.top, left: pos.left, width: Math.min(360, window.innerWidth - 16), maxHeight: `calc(100dvh - ${pos.top}px - 16px)` }}>
 
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between pl-3 pr-1 py-1 border-b border-slate-100 flex-shrink-0">
@@ -289,7 +312,13 @@ export default function NotificationBell() {
                   {notifications.length === 0 ? 'No notifications yet' : 'No matches'}
                 </div>
               )
-              : filteredNotifications.slice(0, limit).map(n => (
+              : filteredNotifications.slice(0, limit).map(n => n.Type === 'update'
+                ? <ReleaseAlert key={n.ID + '-' + (n.tap || '')} alert={n} onRead={() => {
+                    // Keep the transfer mounted when reading it from the Unread tab.
+                    if (filter === 'unread') setFilter('all')
+                    n.mark()
+                  }} />
+                : (
                 <button type="button"
                   key={n.ID}
                   onClick={() => handleNotificationClick(n)}

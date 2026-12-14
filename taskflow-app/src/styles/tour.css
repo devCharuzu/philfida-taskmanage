@@ -49,9 +49,7 @@ dialog.tour::backdrop { background:transparent; }
   .tour-actions { gap:2px; }
   .tour-actions button { padding-inline:9px; }
 }
-body:has(.tour[open]) :is(.task-drawer,.desk-main > div,.settings-modal) { animation:none !important; }
-.settings-modal { display:flex; flex-direction:column; }
-.settings-modal > div:first-child { flex:none; background:var(--forest); }
+body:has(.tour[open]) :is(.task-drawer,.desk-main > div,.settings-page) { animation:none !important; }
 .tour-settings { padding:12px 14px; background:#eff8f3; border:1px solid #bfdfcf; border-radius:12px; margin-bottom:20px; }
 .tour-settings h2 { font-weight:700; color:var(--forest); font-size:15px; }
 .tour-settings button { display:flex; align-items:center; gap:3px; font-weight:650; font-size:13px; color:var(--green); min-height:38px; }

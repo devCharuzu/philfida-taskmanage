@@ -88,6 +88,7 @@ try {
   await db.exec(sql('staging/verify-enrollment.sql').replace('pilot_actor()', 'staff_actor()'))
   await db.exec(sql('tests/workspace.sql'))
   await db.exec(sql('tests/concurrency.sql'))
+  await db.exec(sql('tests/legacy-update.sql'))
   await db.exec('begin')
   for (let i=0; i<2; i++) await db.exec(sql('operations/provision-administrators.sql'))
   await db.exec(sql('tests/administrator.sql'))
@@ -95,7 +96,7 @@ try {
   await db.exec(sql('operations/provision-administrators.sql'))
   await db.exec(sql('tests/suggestions.sql'))
   assert.deepEqual(await legacy(), existing)
-  console.log(`Reapplied upgrade. ${after.length} compatibility checks and nine SQL suites passed on synthetic records.`)
+  console.log(`Reapplied upgrade. ${after.length} compatibility checks and ten SQL suites passed on synthetic records.`)
 } catch (error) {
   console.error(error.message, error.where || '', error.code || '',error.position || '',error.detail || '')
   process.exitCode = 1

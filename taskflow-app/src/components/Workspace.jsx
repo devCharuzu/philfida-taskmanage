@@ -4,9 +4,8 @@ import { Avatar } from './ProfilePhoto'
 import Suggestions from './Suggestions'
 import { feedback } from '../lib/api'
 import NotificationBell from './NotificationBell'
+import SettingsPage from './SettingsPage'
 import WorkspaceTour from './WorkspaceTour'
-import { UpdateNotice } from './AndroidSettings'
-import { android } from '../lib/platform'
 import { UpcomingAvailabilityButton } from './UpcomingAvailabilityPanel'
 
 const views = {
@@ -18,6 +17,7 @@ const views = {
   suggestions: ['lightbulb', 'Suggestions', 'Suggest'],
   inbox: ['envelope', 'Suggestion inbox', 'Inbox'],
   users: ['people', 'Users', 'Users'],
+  settings: ['gear', 'Settings', 'Settings'],
   profile: ['person', 'My profile', 'Profile'],
 }
 
@@ -107,13 +107,13 @@ export default function Workspace({ tab, setTab, setMonitorFilter, setDrawerOpen
         </div>
       </header>
       <main id="workspace" ref={main} tabIndex={-1} className="desk-main" aria-label={views[tab]?.[1]}>
-        {!android && <UpdateNotice />}
-        {tab === 'suggestions' || tab === 'inbox'
+        {tab === 'settings' ? <SettingsPage key={'settings-'+session.ID} session={session} onBack={() => setTab('profile')} /> :
+          tab === 'suggestions' || tab === 'inbox'
           ? <Suggestions key={session.ID} session={session} onCount={setOpenReports} />
           : children}
+        {touring && <WorkspaceTour key={'tour-'+session.ID} session={session} tab={tab} setTab={setTab} setDrawerOpen={setDrawerOpen} />}
       </main>
       <nav className="desk-bottom" aria-label="Workspace">{links.map(id => link(id, true))}</nav>
-      {touring && <WorkspaceTour key={session.ID} session={session} tab={tab} setTab={setTab} setDrawerOpen={setDrawerOpen} />}
     </div>
   )
 }

@@ -7,6 +7,19 @@ git already does. What it adds is the part git cannot recover: *what a change wa
 for*, *what else it touched* (SQL patches, Vercel env vars, Supabase state), and
 *what has to be undone alongside the code* so a revert actually lands.
 
+## [2026-12-14] TaskFlow 1.9.4 · Settings page, profile cards and update bell
+
+[Direct APK](https://caraga-tms.vercel.app/android/download) · build 14
+· SHA-256 `302192c905d5d62ec479f881999f206feddecd809ea5559a4b14ab298964849b`
+
+**Settings** is a page within each role’s workspace. Personal details open first, with the existing restrictions for Google accounts and office assignment. Profile cards show account details and availability. The desktop sidebar becomes a compact tab bar on phones.
+
+**Updates.** Web and Android release notices are inside the bell. Android also supports the system notification action when permitted. Migration `20261214074352` creates one informational entry for each existing active account, visible to older Android clients using the direct inbox query. The existing owner restriction still applies. The 1.9.2 bell only marks the message read, so its instructions lead to the existing Settings button. The button downloads the latest published APK from TaskFlow.
+
+**Verification.** Chrome used synthetic accounts to exercise all roles on both bundles. Tests include repeated saves, retry, navigation and update discovery. The 1.9.2 bundle used real public file bytes with a simulated device bridge. The migration suite checks legacy Android visibility, ownership, web and snapshot isolation, and profile persistence.
+
+**Recovery.** Withdraw build 14 by marking only its release unpublished. Keep the download service and staff inbox restrictions. The compatibility notice can be retired by removing only rows flagged `LegacyAndroidUpdate`. Publish a higher signed build for already upgraded phones.
+
 ## [2026-12-14] TaskFlow Android 1.9.3 · Update alerts and direct downloads
 
 [Direct APK](https://caraga-tms.vercel.app/android/download) · build 13

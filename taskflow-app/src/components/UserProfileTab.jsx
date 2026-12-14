@@ -1,35 +1,20 @@
 import ProfilePhoto, { Avatar } from './ProfilePhoto'
 import { staffAction } from '../lib/api'
-import { passwordHint } from '../lib/enrollment'
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { useStore } from '../store/useStore'
-import { staffLocations } from '../lib/staffLocations'
-import { updateProfile, getSignedFileUrl, uploadFiles, stripStatusMarkers, buildTravelStatus } from '../lib/api'
+import { getSignedFileUrl, uploadFiles, stripStatusMarkers } from '../lib/api'
 import PresenceToggle, { normalizeStatus } from './PresenceToggle'
 import { logout } from '../lib/logout'
 import { openFile } from '../lib/platform'
 import { savePresenceSchedule } from '../lib/api'
 import { LEAVE_TYPES, toPresenceScheduleRecord } from '../lib/availability'
 import { checkAndApplyScheduledPresence } from './PersonalCalendarTab'
-import SettingsModal from './SettingsModal'
 const LocationPicker = lazy(() => import('./LocationPicker'))
 
-export default function UserProfileTab({ presence, setPresence }) {
+export default function UserProfileTab({ presence, setPresence, onSettings }) {
   const session = useStore(s => s.session)
   const setSession = useStore(s => s.setSession)
   const globalData = useStore(s => s.globalData)
-  const [name, setName] = useState(session?.Name || '')
-  const [email, setEmail] = useState(session?.Email || '')
-  const [unit, setUnit] = useState(session?.Unit || session?.Office || '')
-  const [designation, setDesignation] = useState(session?.Designation || '')
-  const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState(false)
-  const isGoogleUser = session?.authMethod === 'google'
-  const [settingsOpen, setSettingsOpen] = useState(false)
 
   // Presence Reminders / Availability Schedule States
   const [reminders, setReminders] = useState([])
@@ -219,23 +204,6 @@ export default function UserProfileTab({ presence, setPresence }) {
     }))
   }
 
-  const [signedUrl, setSignedUrl] = useState('')
-  const [loadingUrl, setLoadingUrl] = useState(false)
-
-  useEffect(() => {
-    if (!presence) return
-    const fileMatch = presence.match(/\[TO:(.*?)\]/)
-    const rawUrl = fileMatch ? fileMatch[1] : null
-    if (rawUrl) {
-      setLoadingUrl(true)
-      getSignedFileUrl(rawUrl)
-        .then(url => { setSignedUrl(url); setLoadingUrl(false) })
-        .catch(() => setLoadingUrl(false))
-    } else {
-      setSignedUrl('')
-    }
-  }, [presence])
-
   const director = globalData.users.find(u => u.Role === 'Director')
   const [dirSignedUrl, setDirSignedUrl] = useState('')
   const [loadingDirUrl, setLoadingDirUrl] = useState(false)
@@ -272,111 +240,53 @@ export default function UserProfileTab({ presence, setPresence }) {
     } catch (err) { window.alert(err.message || 'Could not confirm this request.') }
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault()
-    if (!name.trim()) {
-      setError('Full name is required.')
-      return
-    }
-    if (!isGoogleUser && password && passwordHint(password)) {
-      setError(passwordHint(password))
-      return
-    }
-    if (!isGoogleUser && password && password !== confirmPassword) {
-      setError('Passwords do not match.')
-      return
-    }
-
-    setLoading(true)
-    setError('')
-
-    try {
-      await updateProfile(session.ID, {
-        name: name.trim(),
-        email: email.trim() || null,
-        unit: session.Role === 'Director' && unit !== (session.Unit || session.Office || '') ? unit.trim() || null : undefined,
-        designation: designation.trim() || null,
-        password: password ? password.trim() : undefined,
-      })
-
-      if (password.trim() || email.trim() !== (session.Email || '')) return logout()
-      setSession({
-        ...session,
-        Name: name.trim(),
-        Email: email.trim() || null,
-        Unit: session.Role === 'Director' ? unit.trim() || null : session.Unit,
-        Office: session.Role === 'Director' ? unit.trim() || null : session.Office,
-        Designation: designation.trim() || null,
-      })
-
-      setPassword('')
-      setConfirmPassword('')
-      setSuccess(true)
-      setTimeout(() => setSuccess(false), 3000)
-    } catch (err) {
-      console.error(err)
-      setError('Failed to save profile. Please try again.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const ROLE_TEXT = {
-    'Director':  'text-emerald-700',
-    'Unit Head': 'text-indigo-700',
-    'Records':   'text-teal-700',
-  }
-  const roleTheme = { roleText: ROLE_TEXT[session?.Role] || 'text-emerald-700' }
-
   return (
     <div className="profile-view flex flex-col h-full">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 md:px-6 lg:px-8 py-4 border-b border-slate-200 bg-white flex-shrink-0 gap-2 min-w-0">
-        <div className="min-w-0">
-          <h1 className="mb-0 text-lg sm:text-xl font-bold tracking-tight leading-snug text-slate-900">My profile</h1>
-        </div>
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-4 md:px-6 lg:px-8 pt-5 pb-6 custom-scrollbar">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-7xl mx-auto">
-
-          {/* Left Column: Status & Actions */}
-          <div className="lg:col-span-5 xl:col-span-4 space-y-6 order-1">
-
-            {/* Identity card */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div data-tour="profile-photo">
-                <ProfilePhoto name={session.Name} photo={session.ProfilePic} onSave={savePhoto} />
-              </div>
+      <div className="overflow-y-auto flex-1 custom-scrollbar">
+        <div className="profile-wrap">
+          <header className="profile-top">
+            <h1>My profile</h1>
+            <button className="profile-settings" data-tour="settings" onClick={onSettings}>
+              <i className="bi bi-gear" aria-hidden="true" /> Settings
+            </button>
+          </header>
               {Object.hasOwn(session, 'emailChange') && <section className="my-3 rounded-xl bg-amber-50 p-3 text-sm">
                 <strong>Confirm email change</strong>
                 <p>Your regional administrator requested {session.emailChange ? 'a change to ' + session.emailChange : 'removal of your address'}. Approve only if this is your request. You will need to sign in again.</p>
                 <button className="btn-primary" onClick={() => answerEmail(true)}>Approve change</button>
                 <button className="ml-3" onClick={() => answerEmail(false)}>Decline</button>
               </section>}
-              <h2 className="mb-0 text-base font-bold leading-tight tracking-tight text-slate-900">{session?.Name}</h2>
-              <p className={`mb-0 mt-1 text-[11px] font-semibold uppercase tracking-wide ${roleTheme.roleText}`}>
-                {session?.Role || 'User'}
-              </p>
-
-              <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-slate-100 pt-4">
-                <div className="min-w-0">
-                  <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Region</dt>
-                  <dd className="m-0 mt-1 truncate text-[13px] font-semibold text-slate-700">{session?.Region || 'Central Office'}</dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Unit / Office</dt>
-                  <dd className="m-0 mt-1 truncate text-[13px] font-semibold text-slate-700">{session?.Unit || session?.Office || '—'}</dd>
-                </div>
-              </dl>
-            </div>
-
-            {/* Availability Section */}
-            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50">
-                <h3 className="mb-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">My availability</h3>
+          <div className="profile-grid">
+            <section className="profile-card identity-card" aria-label="Account">
+              <div className="profile-portrait" data-tour="profile-photo">
+                <ProfilePhoto name={session.Name} photo={session.ProfilePic} onSave={savePhoto} />
               </div>
-              <div className="p-5 space-y-5">
+              <div className="profile-name">
+                <h2>{session.Name}</h2>
+                <span>{session.Role}</span>
+              </div>
+              <dl className="profile-info">
+                {[
+                  ['person-badge', 'Designation', session.Designation],
+                  ['envelope', 'Email', session.Email],
+                  ['building', 'Unit / Office', session.Unit || session.Office],
+                  ['geo-alt', 'Region', session.Region],
+                ].map(([icon,label,value]) => <div key={label}>
+                  <dt><i className={'bi bi-'+icon} aria-hidden="true" />{label}</dt>
+                  <dd>{value || 'Not set'}</dd>
+                </div>)}
+              </dl>
+              <div className="profile-account-actions">
+                <button onClick={onSettings}><i className="bi bi-pencil-square" aria-hidden="true" />Edit details</button>
+                <button onClick={() => logout()}><i className="bi bi-box-arrow-right" aria-hidden="true" />Sign out</button>
+              </div>
+            </section>
+            <div className="profile-availability">
+              <section className="profile-card">
+                <div className="profile-card-title">
+                  <h3>My availability</h3>
+                </div>
+                <div className="availability-body">
                 <PresenceToggle onSync={() => window.dispatchEvent(new Event('taskflow-sync'))} value={presence} userId={session?.ID} onChange={setPresence} size="large" />
 
                 {(() => {
@@ -478,216 +388,17 @@ export default function UserProfileTab({ presence, setPresence }) {
                     </div>
                   )
                 })()}
-              </div>
-            </div>
-
-            {/* Account Actions Section */}
-            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50">
-                <h3 className="mb-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">Account</h3>
-              </div>
-
-              <div className="p-5 space-y-2">
-                <button
-                  data-tour="settings" onClick={() => setSettingsOpen(true)}
-                  className="group flex w-full items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-                >
-                  <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors group-hover:text-emerald-700">
-                    <i className="bi bi-gear text-base" aria-hidden="true" />
-                  </div>
-                  <span className="flex-1 text-left text-sm font-semibold text-slate-700">Settings</span>
-                  <i className="bi bi-chevron-right text-xs text-slate-300 transition-colors group-hover:text-slate-500" aria-hidden="true" />
-                </button>
-
-                <button
-                  onClick={() => logout()}
-                  className="group flex w-full items-center gap-3 rounded-xl border border-red-200 bg-red-50/60 px-4 py-3 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
-                >
-                  <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-red-500/10 text-red-600 transition-colors group-hover:bg-red-500/20">
-                    <i className="bi bi-box-arrow-right text-base" aria-hidden="true" />
-                  </div>
-                  <span className="flex-1 text-left text-sm font-semibold text-red-700">Sign out</span>
-                  <i className="bi bi-chevron-right text-xs text-red-300 transition-colors group-hover:text-red-500" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-          </div>
-
-          {/* Right Column: Personal details */}
-          <div className="lg:col-span-7 xl:col-span-8 space-y-6 order-2">
-            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50">
-                <h3 className="mb-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">Personal details</h3>
-              </div>
-
-              <div className="p-6 md:p-8">
-                {error && (
-                  <div className="mb-6 flex items-center gap-3 bg-red-50 border border-red-100 text-red-600 text-xs rounded-xl px-4 py-3.5">
-                    <i className="bi bi-exclamation-circle-fill flex-shrink-0 text-red-500" />
-                    <span className="font-semibold">{error}</span>
-                  </div>
-                )}
-                {success && (
-                  <div className="mb-6 flex items-center gap-3 bg-emerald-50 border border-emerald-100 text-emerald-700 text-xs rounded-xl px-4 py-3.5">
-                    <i className="bi bi-check-circle-fill flex-shrink-0 text-emerald-600" />
-                    <span className="font-semibold">Profile details updated successfully.</span>
-                  </div>
-                )}
-
-                <form onSubmit={handleSubmit} className="space-y-8">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <label htmlFor="pf-name" className="block text-sm font-medium text-slate-700 ml-1">Full Name</label>
-                      <input
-                        className="w-full bg-slate-50/30 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 outline-none transition-all shadow-sm placeholder:text-slate-300 text-slate-800 font-medium"
-                        id="pf-name"
-                        placeholder="e.g. Juan Dela Cruz"
-                        value={name}
-                        onChange={e => setName(e.target.value)}
-                        required
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <label htmlFor="pf-email" className="block text-sm font-medium text-slate-700 ml-1">Email Address</label>
-                      <input
-                        type="email"
-                        className="w-full bg-slate-50/30 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 outline-none transition-all shadow-sm placeholder:text-slate-300 text-slate-800 font-medium"
-                        id="pf-email" disabled={isGoogleUser}
-                        placeholder="user@philfida.gov.ph"
-                        value={email}
-                        onChange={e => setEmail(e.target.value)}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <label htmlFor="pf-unit" className="block text-sm font-medium text-slate-700 ml-1">Unit / Office</label>
-                      <div className="relative">
-                        <select
-                           className="w-full bg-slate-50/30 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 outline-none transition-all shadow-sm text-slate-800 font-medium appearance-none disabled:opacity-60 disabled:bg-slate-100/50"
-                          id="pf-unit"
-                          value={unit}
-                          onChange={e => setUnit(e.target.value)}
-                          disabled={session?.Role !== 'Director'}
-                        >
-                          <option value="">Select Unit/Office</option>
-                          {staffLocations(session?.Role, unit).options.map(u => (
-                            <option key={u} value={u}>{u}</option>
-                          ))}
-                        </select>
-                        <div className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                          <i className="bi bi-chevron-down text-sm" />
-                        </div>
-                      </div>
-                      {session?.Role !== 'Director' && (
-                        <p className="text-[10px] text-slate-400 mt-1.5 font-medium italic">Your Director manages unit and office assignments.</p>
-                      )}
-                    </div>
-
-                    <div className="space-y-2">
-                      <label htmlFor="pf-designation" className="block text-sm font-medium text-slate-700 ml-1">Designation / Position</label>
-                      <input
-                        className="w-full bg-slate-50/30 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 outline-none transition-all shadow-sm placeholder:text-slate-300 text-slate-800 font-medium"
-                        id="pf-designation"
-                        placeholder="e.g. Project Assistant II"
-                        value={designation}
-                        onChange={e => setDesignation(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  {!isGoogleUser ? (
-                    <div className="pt-8 border-t border-slate-100">
-                      <div className="mb-6">
-                        <h4 className="mb-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">Security Credentials</h4>
-                        <p className="mb-0 mt-1 text-[11px] text-slate-400">Leave blank to keep your current password</p>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                          <label htmlFor="pf-password" className="block text-sm font-medium text-slate-700 ml-1">New Password</label>
-                          <div className="relative">
-                            <input
-                              type={showPassword ? 'text' : 'password'}
-                              id="pf-password"
-                              placeholder="Min. 8 characters"
-                              className="w-full bg-slate-50/30 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 outline-none transition-all shadow-sm placeholder:text-slate-300 text-slate-800 font-medium pr-11"
-                              value={password}
-                              onChange={e => setPassword(e.target.value)}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowPassword(prev => !prev)}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                            >
-                              <i className={`bi bi-${showPassword ? 'eye-slash' : 'eye'}`} />
-                            </button>
-                          </div>
-                        </div>
-                        <div className="space-y-2">
-                          <label htmlFor="pf-confirm" className="block text-sm font-medium text-slate-700 ml-1">Confirm Password</label>
-                          <div className="relative">
-                            <input
-                              type={showPassword ? 'text' : 'password'}
-                              id="pf-confirm"
-                              placeholder="Re-type new password"
-                              className="w-full bg-slate-50/30 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:bg-white focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 outline-none transition-all shadow-sm placeholder:text-slate-300 text-slate-800 font-medium pr-11"
-                              value={confirmPassword}
-                              onChange={e => setConfirmPassword(e.target.value)}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowPassword(prev => !prev)}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                            >
-                              <i className={`bi bi-${showPassword ? 'eye-slash' : 'eye'}`} />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="pt-4">
-                      <div className="flex items-center gap-3 text-xs text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3.5">
-                        <i className="bi bi-google text-blue-500" />
-                        <p className="font-medium italic">Your Google account manages your password.</p>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="pt-6 flex justify-end">
-                    <button
-                      data-tour="save-profile" type="submit"
-                      disabled={loading}
-                      className="px-6 py-3 rounded-xl font-bold text-xs text-white uppercase tracking-widest shadow-md hover:shadow-lg transition-all w-full sm:w-auto min-w-[160px] bg-emerald-600 hover:bg-emerald-700 active:scale-95 flex items-center justify-center gap-2"
-                    >
-                      {loading ? (
-                        <>
-                          <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                          <span>Saving...</span>
-                        </>
-                      ) : (
-                        <>
-                          <i className="bi bi-save2" />
-                          <span>Save changes</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-
-            {/* Director's Availability Section */}
+                </div>
+              </section>
             {session?.Role !== 'Director' && director && (
-              <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden mt-6">
-                <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50">
-                  <h3 className="mb-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">Director&apos;s Availability</h3>
+              <div className="profile-card director-card">
+                <div className="profile-card-title">
+                  <h3 className="mb-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">Director&apos;s availability</h3>
                 </div>
 
-                <div className="p-5">
+                <div className="director-summary">
                   {/* Director status summary */}
-                  <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3.5">
+                  <div className="flex flex-wrap items-center gap-3 min-w-0">
                     <Avatar photo={director.ProfilePic} name={director.Name} />
                     <div className="min-w-0 flex-auto">
                       <p className="mb-0 truncate text-sm font-bold leading-tight tracking-tight text-slate-900">{director.Name}</p>
@@ -800,26 +511,14 @@ export default function UserProfileTab({ presence, setPresence }) {
                         )}
                       </div>
                     )
-                  })() : (
-                    <div
-                      className="rounded-xl border border-dashed border-slate-200 py-6 text-center"
-                      role="status"
-                      aria-label="Director is currently available with no scheduled events"
-                    >
-                      <p className="mb-0 text-[13px] font-semibold text-slate-700">Director available</p>
-                      <p className="mb-0 mt-1 text-[11px] text-slate-500">No scheduled events at this time</p>
-                    </div>
-                  )}
+                  })() : null}
                 </div>
               </div>
             )}
+            </div>
           </div>
         </div>
       </div>
-
-      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} session={session}
-        draft={Boolean(password || confirmPassword || name !== (session.Name || '') || email !== (session.Email || '') ||
-          unit !== (session.Unit || session.Office || '') || designation !== (session.Designation || ''))} />}
 
       {/* ── Edit Presence Modal ── */}
       {editingReminder && (() => {

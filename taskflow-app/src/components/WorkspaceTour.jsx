@@ -5,7 +5,7 @@ import { useStore } from '../store/useStore'
 import { tourSteps, tourPreference, saveTourPreference } from '../lib/tour'
 import { android, pushConfigured } from '../lib/platform'
 import { notificationsSupported } from '../lib/notifications'
-import SettingsModal from './SettingsModal'
+import SettingsPage from './SettingsPage'
 import '../styles/tour.css'
 
 const visible = selector => [...document.querySelectorAll(selector)].find(el => el.getClientRects().length)
@@ -51,7 +51,7 @@ function position(el, frame, card) {
 
 export default function WorkspaceTour({ session, tab, setTab, setDrawerOpen }) {
   const endTour = useStore(s => s.setTourActive)
-  const original = useRef(tab)
+  const original = useRef(tab === 'settings' ? 'profile' : tab)
   const dialog = useRef(null)
   const frame = useRef(null)
   const card = useRef(null)
@@ -162,8 +162,10 @@ export default function WorkspaceTour({ session, tab, setTab, setDrawerOpen }) {
     }
   }, [step, index, tab, setTab, setDrawerOpen, steps.length, finish])
 
+  const previewSection = step.selector?.includes('save-profile') ? 'personal' : step.selector?.includes('widget') ? 'app'
+    : step.selector?.includes('tour-settings') ? 'tour' : 'alerts'
   return <>
-    {step.panel === 'settings' && <SettingsModal session={session} preview previewRepeat={repeat} onClose={finish} />}
+    {step.panel === 'settings' && <SettingsPage key={previewSection} initialSection={previewSection} session={session} preview previewRepeat={repeat} onBack={finish} />}
     {createPortal(
       <dialog className="tour" ref={dialog} aria-labelledby="tour-title" aria-describedby="tour-body"
         data-target={step.selector} onCancel={e => { e.preventDefault(); finish() }}

@@ -3,11 +3,15 @@
 [Caraga TMS](https://caraga-tms.vercel.app/) is the main application. Android
 packages the same React interface. Each environment has one Supabase backend
 for both clients. Use `npm run pilot:local` for development with the existing
-staging project. Anyone can download [Android 1.9.3](https://caraga-tms.vercel.app/android)
+staging project. Anyone can download [Android 1.9.4](https://caraga-tms.vercel.app/android)
 by button or QR code. Staff sign in or request an account in the app.
 
 See the [release notes](../CHANGELOG.md) and [Android build and notification guide](ANDROID.md).
 The [staging handoff](../STAGING.md) records the earlier pilot.
+
+### Account and updates
+
+Use **My profile → Settings → Personal details** to edit your profile. The bell contains Android updates. On 1.9.2, follow the instructions in the bell and choose **My profile → Settings → Update TaskFlow**. See the [upgrade guide](ANDROID.md#getting-updates).
 
 ### Regional administration and photos
 
@@ -19,7 +23,7 @@ Staff use **Suggestions** or **Suggest** to send a bug or idea directly to the r
 
 ### Android widget
 
-Choose **My profile → Settings → Home screen widget → Show my tasks**, then
+Choose **My profile → Settings → App → Home screen widget → Show my tasks**, then
 **Add to home screen**. The widget displays your open count and rotates
 through up to five tasks. Anyone viewing your home screen can read the titles
 and deadlines. Tap the arrow to refresh, or tap the bar to open TaskFlow.
@@ -28,7 +32,7 @@ and deadlines. Tap the arrow to refresh, or tap the bar to open TaskFlow.
 
 The first time you enter each workspace, select **Next** to follow the
 highlighted controls or **Skip tour** to get straight to work. To replay it,
-select your initials, then **Settings → Start tour**. The **Show at every
+select your initials, then **Settings → Workspace tour → Start tour**. The **Show at every
 sign-in** switch controls future logins for that account and role on this
 device. Turn it off to keep the tour manual. Web and Android save this
 choice separately.

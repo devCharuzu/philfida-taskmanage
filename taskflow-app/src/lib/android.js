@@ -110,7 +110,8 @@ export function startAndroid() {
     const dialog = document.querySelector('dialog[open]') || [...document.querySelectorAll('[role="dialog"]')].at(-1)
     if (dialog || document.querySelector('[aria-label="Notifications"][aria-expanded="true"]')) {
       (dialog || document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    } else if (location.pathname === '/android') window.history.back()
+    } else if (document.querySelector('.settings-page')) emit('taskflow-settings-back')
+    else if (location.pathname === '/android') window.history.back()
     else App.minimizeApp()
   })
   if (!pushConfigured) return

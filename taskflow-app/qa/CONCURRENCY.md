@@ -15,8 +15,8 @@ TASKFLOW_PG_BIN="$(pg_config --bindir)" node qa/load.mjs --release-offline
 ```
 
 The last option adds a Playwright run using the local Chrome installation and
-built web app plus the signed 1.9.3 APK assets. First extract the APK's
-`assets/public/` directory under `.cache/check-1.9.3/`. All HTTP requests are intercepted. The workspace and submission
+built web app plus the signed 1.9.4 APK assets. First extract the APK's
+`assets/public/` directory under `.cache/check-1.9.4/`. All HTTP requests are intercepted. The workspace and submission
 requests go to the temporary database through the test driver. Omit
 `--release-offline` for database checks only. Pass `--baseline` to reproduce the
 old capped read and its expected failure before migration 20261214064825.

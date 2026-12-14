@@ -4,7 +4,7 @@ import { useStore } from './store/useStore'
 import { useAccess } from './hooks/useAccess'
 import AlertDestination from './components/AlertDestination'
 import { android } from './lib/platform'
-import { DownloadPage, UpdateNotice } from './components/AndroidSettings'
+import { DownloadPage, UpdateProvider } from './components/AndroidSettings'
 import { ensureServiceWorker, permissionState, desktopDisabled, subscribeToPush } from './lib/notifications'
 import { savePushSubscription } from './lib/api'
 import LoginPage     from './pages/LoginPage'
@@ -107,8 +107,7 @@ export default function App() {
 
   if (signingOut) return <main role="status" className="grid min-h-screen place-items-center">Signing out…</main>
   return (
-    <>
-    {android && <UpdateNotice />}
+    <UpdateProvider enabled={android || (!!session && !downloadPage)}>
     {offline && <button role="status" className="fixed top-0 inset-x-0 z-[10000] bg-amber-100 p-2 text-sm text-amber-950" onClick={() => window.location.reload()}>Connection lost · Tap to reconnect</button>}
     {hydrated && session && <AlertDestination key={"alert-" + session.ID} session={session} />}
     {!downloadPage && session && <AnnouncementPopup key={'news-' + session.ID} onOpenAnnouncements={goToAnnouncements} />}
@@ -116,13 +115,13 @@ export default function App() {
     <Routes>
       <Route path="/android" element={<DownloadPage />} />
       <Route path="/"          element={<LoginRoute hydrated={hydrated} error={error} />} />
-      <Route path="/dashboard" element={<ProtectedRoute hydrated={hydrated} error={error}><DashboardPage /></ProtectedRoute>} />
-      <Route path="/unithead"  element={<ProtectedRoute role="Unit Head" hydrated={hydrated} error={error}><UnitHeadPage /></ProtectedRoute>} />
-      <Route path="/administrator" element={<ProtectedRoute role="Administrator" hydrated={hydrated} error={error}><DirectorPage /></ProtectedRoute>} />
-      <Route path="/director"  element={<ProtectedRoute role="Director" hydrated={hydrated} error={error}><DirectorPage /></ProtectedRoute>} />
-      <Route path="/records"   element={<ProtectedRoute role="Records" hydrated={hydrated} error={error}><RecordsPage /></ProtectedRoute>} />
+      <Route path="/dashboard/settings?" element={<ProtectedRoute hydrated={hydrated} error={error}><DashboardPage /></ProtectedRoute>} />
+      <Route path="/unithead/settings?"  element={<ProtectedRoute role="Unit Head" hydrated={hydrated} error={error}><UnitHeadPage /></ProtectedRoute>} />
+      <Route path="/administrator/settings?" element={<ProtectedRoute role="Administrator" hydrated={hydrated} error={error}><DirectorPage /></ProtectedRoute>} />
+      <Route path="/director/settings?"  element={<ProtectedRoute role="Director" hydrated={hydrated} error={error}><DirectorPage /></ProtectedRoute>} />
+      <Route path="/records/settings?"   element={<ProtectedRoute role="Records" hydrated={hydrated} error={error}><RecordsPage /></ProtectedRoute>} />
       <Route path="*"          element={<Navigate to="/" replace />} />
     </Routes>
-    </>
+    </UpdateProvider>
   )
 }

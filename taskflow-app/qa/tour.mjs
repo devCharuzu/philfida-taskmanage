@@ -111,6 +111,7 @@ async function check(role, width, mobile, empty = false) {
     const toggle=page.getByRole('switch',{name:'Show at every sign-in'})
     const widget=page.getByRole('switch',{name:'Show my tasks'})
     if (mobile) {
+      await page.locator('.settings-body nav').getByText('Mobile app').click()
       await widget.waitFor()
       assert.ok(!await widget.isChecked())
       await widget.check()
@@ -120,16 +121,20 @@ async function check(role, width, mobile, empty = false) {
       await widget.uncheck()
       await page.getByRole('button',{name:'Add to home screen'}).waitFor({state:'detached'})
     } else assert.equal(await widget.count(),0)
+    const tourTab = page.locator('.settings-body nav').getByText('Workspace tour')
+    await tourTab.click()
     assert.ok(await toggle.isChecked())
     await toggle.uncheck()
     await page.getByRole('button',{name:'Start tour'}).click()
     await ready.getByRole('button',{name:'Skip tour'}).click()
+    assert.equal(await page.locator('.settings-page').count(),0)
     assert.equal(await page.locator('.desk-account').getAttribute('aria-current'),'page')
     await page.locator('[data-tour=settings]').click()
+    await tourTab.click()
     assert.ok(!await toggle.isChecked())
     if (role==='Employee' && !empty) {
       const signInAgain = async () => {
-        await page.locator('.settings-modal [aria-label=Close]').click()
+        await page.locator('.settings-heading button').click()
         await page.getByRole('button',{name:'Sign out',exact:true}).click()
         await submit(page)
       }
@@ -138,6 +143,7 @@ async function check(role, width, mobile, empty = false) {
       assert.equal(await tour.count(),0)
       await page.locator('.desk-account').click()
       await page.locator('[data-tour=settings]').click()
+      await tourTab.click()
       await toggle.check()
       await signInAgain()
       await ready.waitFor()

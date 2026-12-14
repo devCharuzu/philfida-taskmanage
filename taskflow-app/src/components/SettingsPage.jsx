@@ -1,10 +1,9 @@
+import PersonalDetails from './PersonalDetails'
 import DeveloperTools from './DeveloperTools'
 import { widgetAvailable } from '../lib/widget'
 import { AndroidAlerts, HomeWidget, Release } from './AndroidSettings'
 import { android } from '../lib/platform'
-import DialogSurface from './DialogSurface'
 import { useState, useEffect } from 'react'
-import { createPortal } from 'react-dom'
 import { isSoundEnabled, setSoundEnabled, playNotifSound } from '../lib/notifSound'
 import {
   permissionState, requestPermission, subscribeToPush, unsubscribeFromPush,
@@ -14,9 +13,32 @@ import { savePushSubscription, removePushSubscription } from '../lib/api'
 import { useStore } from '../store/useStore'
 import { tourPreference, saveTourPreference } from '../lib/tour'
 
-const IOS_URL = '' // e.g. 'https://testflight.apple.com/join/XXXXXX'
-
-export default function SettingsModal({ onClose, session, preview = false, previewRepeat = false, draft = false }) {
+export default function SettingsPage({ onBack, session, preview = false, previewRepeat = false, initialSection = 'personal' }) {
+  const [section, setSection] = useState(initialSection)
+  const [draft, setDraft] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const sections = [
+    ['personal','person','Personal details','Details'],
+    ['alerts','bell','Notifications','Alerts'],
+    ['app','phone','Mobile app','App'],
+    ['tour','compass','Workspace tour','Tour'],
+    ...(session.Role === 'Administrator' && !preview ? [['tools','tools','Developer tools','Tools']] : []),
+  ]
+  useEffect(() => {
+    if (preview) return
+    const guard = event => {
+      if (saving || (draft && !window.confirm('Discard your unsaved personal details?'))) event.preventDefault()
+    }
+    const unload = event => { if (draft || saving) { event.preventDefault(); event.returnValue = true } }
+    window.addEventListener('taskflow-leave-settings', guard)
+    window.addEventListener('taskflow-settings-back', onBack)
+    window.addEventListener('beforeunload', unload)
+    return () => {
+      window.removeEventListener('taskflow-leave-settings', guard)
+      window.removeEventListener('taskflow-settings-back', onBack)
+      window.removeEventListener('beforeunload', unload)
+    }
+  }, [draft, saving, preview, onBack])
   const startTour = useStore(s => s.setTourActive)
   const [repeat, setRepeat] = useState(() => tourPreference(session) === 'always')
   const [saveError, setSaveError] = useState(false)
@@ -109,54 +131,27 @@ export default function SettingsModal({ onClose, session, preview = false, previ
     if (val) setTimeout(() => playNotifSound(), 100) // preview after state settles
   }
 
-  return createPortal(
-    <div className="fixed inset-0 bg-black/50 z-[9999] flex items-center justify-center p-4"
-      onClick={e => e.target === e.currentTarget && onClose()}>
-      <DialogSurface aria-label="Settings" onDismiss={onClose} className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden settings-modal">
-
-        {/* Header — same structure and metrics as the Travel/Leave modals */}
-        <div className="flex items-center gap-3 px-6 py-4 rounded-t-2xl bg-green-800">
-          <div className="w-9 h-9 bg-white/15 rounded-lg flex items-center justify-center flex-shrink-0">
-            <i className="bi bi-gear-fill text-white text-base" aria-hidden="true" />
+  return (
+    <section className="settings-page" aria-label="Account settings" data-preview={preview || undefined}>
+      <header className="settings-heading">
+        <button type="button" disabled={saving} onClick={onBack} aria-label="Back to my profile">
+          <i className="bi bi-arrow-left" aria-hidden="true" /> My profile
+        </button>
+        <i className="bi bi-chevron-right" aria-hidden="true" />
+        <h1>Settings</h1>
+      </header>
+        <div className="settings-body">
+          <nav aria-label="Settings sections">
+            {sections.map(([id,icon,title,short]) => <button key={id} type="button" aria-label={title} data-short={short}
+              aria-current={section===id ? 'page' : undefined} onClick={() => setSection(id)}>
+              <i className={'bi bi-'+icon} aria-hidden="true" />{title}
+            </button>)}
+          </nav>
+          <div className="settings-pane" hidden={section!=='personal'}>
+            <PersonalDetails session={session} preview={preview} onDraft={setDraft} onSaving={setSaving} />
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="mb-0 text-white font-semibold text-[15px] leading-tight tracking-tight">Settings</p>
-            <p className="mb-0 mt-0.5 text-green-100/80 text-[11px] font-medium leading-tight">Manage your app preferences</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-          >
-            <i className="bi bi-x-lg text-sm" />
-          </button>
-        </div>
-
-        <div className="p-5 overflow-y-auto overscroll-contain">
-
-          <section data-tour="tour-settings" className="tour-settings">
-            <div>
-              <h2>Workspace tour</h2>
-              <button type="button" onClick={() => {
-                if (draft && !window.confirm('Starting the tour will discard unsaved profile changes. Continue?')) return
-                onClose()
-                startTour(true)
-              }}><i className="bi bi-play-fill" aria-hidden="true" />Start tour</button>
-            </div>
-            <label>Show at every sign-in
-              <input type="checkbox" role="switch" checked={preview ? previewRepeat : repeat} onChange={event => {
-                const saved = saveTourPreference(session, event.target.checked)
-                setSaveError(!saved)
-                if (saved) setRepeat(event.target.checked)
-              }} />
-            </label>
-            {saveError && <p role="alert">Could not save preferences on this device.</p>}
-          </section>
-
-          {/* Notifications section */}
-          <p className="mb-2.5 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Notifications</p>
-
+          <div className="settings-pane" hidden={section!=='alerts'}>
+            <h2>Notifications</h2>
           <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5">
             <div className="flex min-w-0 items-center gap-3">
               <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors ${soundOn ? 'bg-green-100' : 'bg-slate-100'}`}>
@@ -179,9 +174,7 @@ export default function SettingsModal({ onClose, session, preview = false, previ
             </button>
           </div>
 
-          {session?.Role === 'Administrator' && !preview && <DeveloperTools region={session.Region} />}
-          <AndroidAlerts />
-          {widgetAvailable && <HomeWidget session={session} preview={preview} />}
+          {android && <AndroidAlerts />}
           {notificationsSupported() && (
             <div className="mt-2 rounded-xl border border-slate-200 p-3.5">
               <div className="flex items-center justify-between gap-3">
@@ -240,9 +233,9 @@ export default function SettingsModal({ onClose, session, preview = false, previ
             </button>
           )}
 
-          {/* ── Mobile App section ── */}
-          <p className="mb-2.5 mt-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Mobile App</p>
-
+          </div>
+          <div className="settings-pane" hidden={section!=='app'}>
+            <h2>Mobile app</h2>
           <div className="rounded-xl border border-slate-200 p-3.5">
             <div className="flex min-w-0 items-center gap-3">
               <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 bg-green-100">
@@ -256,33 +249,35 @@ export default function SettingsModal({ onClose, session, preview = false, previ
               </div>
             </div>
 
-            {!preview && <Release />}
-            {!android && <div className="mt-3">
-              {IOS_URL ? (
-                <a
-                  href={IOS_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-bold uppercase tracking-wide text-slate-700 transition-colors hover:bg-slate-50 active:scale-[0.98]"
-                >
-                  <i className="bi bi-apple" aria-hidden="true" />
-                  iPhone
-                </a>
-              ) : (
-                <span className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] font-semibold text-slate-400 select-none">
-                  <i className="bi bi-apple" aria-hidden="true" />
-                  iPhone soon
-                </span>
-              )}
-            </div>}
+            {!preview && section==='app' && <Release />}
           </div>
+            {widgetAvailable && <HomeWidget session={session} preview={preview} />}
+          </div>
+          <div className="settings-pane" hidden={section!=='tour'}>
+          <section data-tour="tour-settings" className="tour-settings">
+            <div>
+              <h2>Workspace tour</h2>
+              <button type="button" onClick={() => {
+                if (saving) return
+                if (draft && !window.confirm('Starting the tour will discard unsaved profile changes. Continue?')) return
+                setDraft(false)
+                startTour(true)
+              }}><i className="bi bi-play-fill" aria-hidden="true" />Start tour</button>
+            </div>
+            <label>Show at every sign-in
+              <input type="checkbox" role="switch" checked={preview ? previewRepeat : repeat} onChange={event => {
+                const saved = saveTourPreference(session, event.target.checked)
+                setSaveError(!saved)
+                if (saved) setRepeat(event.target.checked)
+              }} />
+            </label>
+            {saveError && <p role="alert">Could not save preferences on this device.</p>}
+          </section>
 
-          {/* slate-300 on white is roughly 1.9:1 — below any legibility floor. */}
-          <p className="mb-0 mt-6 text-center text-[10px] text-slate-400">Settings are saved on this device</p>
+          </div>
+          {session.Role === 'Administrator' && !preview && section==='tools' &&
+            <div className="settings-pane"><DeveloperTools region={session.Region} /></div>}
         </div>
-      </DialogSurface>
-
-    </div>,
-    document.body
+    </section>
   )
 }

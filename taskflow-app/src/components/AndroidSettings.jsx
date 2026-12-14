@@ -1,6 +1,6 @@
 import { homeWidget } from '../lib/widget'
 import { QRCodeSVG } from 'qrcode.react'
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { App } from '@capacitor/app'
 import { PushNotifications as Push } from '@capacitor/push-notifications'
@@ -89,11 +89,11 @@ function WebDownload({ release, compact = false }) {
   </>
 }
 
-function AndroidUpdate({ release, autoStart = false }) {
+function AndroidUpdate({ release }) {
   const { version_code, bytes: total, sha256 } = release
   const [installing, setInstalling] = useState(false)
   const [transfer, setTransfer] = useState({ state: 'checking' })
-  const [attempt, setAttempt] = useState(autoStart ? 1 : 0)
+  const [attempt, setAttempt] = useState(0)
   const [hint, setHint] = useState('')
   useEffect(() => {
     let active = true, timer
@@ -153,41 +153,14 @@ function AndroidUpdate({ release, autoStart = false }) {
   </>
 }
 
-function UpdateDialog({ release, autoStart, dismiss }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    const dialog = ref.current
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
-  return <dialog ref={ref} aria-labelledby="update-title"
-    className="m-auto w-[min(90vw,24rem)] rounded-2xl p-5 shadow-xl backdrop:bg-slate-950/50"
-    onCancel={dismiss} onKeyDown={e => {
-      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); dismiss() }
-    }}>
-    <div className="space-y-3 text-sm text-slate-700">
-      <h2 id="update-title" className="font-bold text-base text-green-900">TaskFlow update available</h2>
-      <p>Version {release.version_name} · {(release.bytes / 1048576).toFixed(1)} MB</p>
-      <AndroidUpdate key={String(autoStart)} release={release} autoStart={autoStart} />
-      <button className="w-full font-semibold py-2" onClick={dismiss}>Later</button>
-    </div>
-  </dialog>
-}
+// Android's notification actions work across cold starts, before the staff
+// session or the bell has mounted. Only the OS Update action starts a transfer.
+const ReleaseContext = createContext(null)
 
-const dismissal = 'taskflow-update-dismissed'
-function dismissed(code) {
-  try {
-    const last = JSON.parse(localStorage.getItem(dismissal))
-    return last?.code === code && (!android || Date.now() < last.until)
-  } catch { return false }
-}
-
-// The only automatic start comes from Android's explicit Update action, bound
-// to the build the user chose. Launch, resume and a plain notification tap just review.
-export function UpdateNotice() {
+export function UpdateProvider({ children, enabled }) {
   const [notice, setNotice] = useState(null)
   useEffect(() => {
-    if (pilot) return
+    if (!enabled || pilot) return
     let active = true, running = false, queuedTap = false, lastCheck = 0
     async function check(event) {
       if (running) {
@@ -205,13 +178,18 @@ export function UpdateNotice() {
         const tap = android ? await Device.takeUpdateTap().catch(() => null) : null
         if (android) Device.updateNotice({ version_code: code }).catch(() => {})
         if (!active) return
-        setNotice(current => {
-          if (code <= installed) return null
-          if (tap?.code === code) return { release, autoStart: true }
-          if (current?.release.version_code === code) return current
-          return tap?.code || !dismissed(code) ? { release, autoStart: false } : null
+        if (code <= installed) { setNotice(null); return }
+        let failed = false
+        if (tap?.code === code) {
+          try {
+            await Device.updateDownload({ version_code:code,bytes:release.bytes,sha256:release.sha256,start:true })
+          } catch { failed = true }
+        }
+        if (active) setNotice(current => {
+          if (current?.release.version_code === code && !tap?.code) return current
+          return { release, tap: tap?.code ? Date.now() : 0, failed }
         })
-      } catch { /* Offline checks must never block sign-in or staff work. */ }
+      } catch { /* Public checks must never block sign-in or staff work. */ }
       finally {
         running = false
         if (active && queuedTap) { queuedTap = false; check() }
@@ -232,19 +210,45 @@ export function UpdateNotice() {
       window.removeEventListener('online', check)
       document.removeEventListener('visibilitychange', visible)
     }
-  }, [])
-  if (!notice) return null
-  const code = notice.release.version_code
-  function dismiss() {
-    try { localStorage.setItem(dismissal, JSON.stringify({ code, until: Date.now() + 86400000 })) } catch { /* storage disabled */ }
-    setNotice(null)
+  }, [enabled])
+  return <ReleaseContext.Provider value={notice}>{children}</ReleaseContext.Provider>
+}
+
+export function useReleaseAlert(staff) {
+  const notice = useContext(ReleaseContext)
+  const [receipt, setReceipt] = useState(null)
+  const code = notice?.release.version_code
+  const key = 'taskflow-release-' + staff
+  function mark(state = 'read') {
+    const next = { code, state, tap: notice?.tap }
+    setReceipt(next)
+    try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* memory only */ }
   }
-  if (android) return <UpdateDialog key={code} {...notice} dismiss={dismiss} />
-  return <aside role="status" className="flex flex-wrap gap-3 items-center p-3 rounded-xl bg-green-50 text-green-950 text-sm">
-    <span>TaskFlow for Android {notice.release.version_name} is available.</span>
-    <WebDownload release={notice.release} compact />
-    <button className="ml-auto underline" onClick={dismiss}>Dismiss</button>
-  </aside>
+  if (!notice) return null
+  let saved = receipt
+  if (!saved) {
+    try { saved = JSON.parse(localStorage.getItem(key)) } catch { /* storage disabled */ }
+  }
+  const state = saved?.code === code ? saved.state : null
+  const tap = notice.tap && notice.tap !== saved?.tap ? notice.tap : 0
+  if (state === 'cleared' && !tap) return null
+  return {
+    ID: 'android-' + code, Message: 'TaskFlow for Android ' + notice.release.version_name + ' is available',
+    IsRead: state || tap ? 'TRUE' : 'FALSE', Type:'update', ...notice, tap, mark,
+  }
+}
+
+export function ReleaseAlert({ alert, onRead }) {
+  return <div className="release-alert" onClick={onRead}>
+    <div className="flex items-center gap-2">
+      <i className="bi bi-android2 text-emerald-800 text-lg" aria-hidden="true" />
+      <strong>App update</strong>
+      {alert.IsRead === 'FALSE' && <span className="text-emerald-700">New</span>}
+    </div>
+    <p>{alert.Message} · {(alert.release.bytes/1048576).toFixed(1)} MB</p>
+    {alert.failed && <p role="alert">Could not start automatically. Tap Update TaskFlow to retry.</p>}
+    {android ? <AndroidUpdate release={alert.release} /> : <WebDownload release={alert.release} compact />}
+  </div>
 }
 
 export function Release({ page = false }) {

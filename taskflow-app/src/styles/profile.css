@@ -1,0 +1,117 @@
+/* Shared by every role. The identity summary stays readable when labels wrap. */
+.profile-wrap { max-width:1100px; margin-inline:auto; padding-block:clamp(20px,3vw,38px); }
+.profile-top, .profile-name, .profile-account-actions, .pf-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.profile-top { margin-bottom:20px; }
+.profile-top h1, .profile-name h2, .profile-card-title h3 { margin:0; color:var(--ink); }
+.profile-settings, .profile-account-actions button { display:inline-flex; align-items:center; gap:8px; font-size:14px; font-weight:650; min-height:42px; border-radius:9px; color:var(--green); }
+.profile-settings { background:var(--forest); color:#fff; padding:0 18px; }
+.profile-settings:hover { background:var(--green); }
+.profile-grid { --pad:clamp(18px,2.2vw,28px); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.12fr); gap:20px; align-items:start; }
+.profile-card { border:1px solid var(--line); border-radius:18px; background:white; overflow-wrap:anywhere; min-width:0; }
+.identity-card { padding:var(--pad) var(--pad) 10px; }
+.profile-portrait section { margin-bottom:20px; }
+.profile-portrait section > div:first-child > span { border:1px solid #cfe4d8; background:var(--leaf); color:var(--forest); font:750 25px var(--display); }
+.profile-name { justify-content:flex-start; gap:8px 12px; }
+.profile-name h2 { font-size:22px; font-weight:750; line-height:1.35; }
+.profile-name > span { border-radius:6px; background:#e5f3ea; font-weight:650; font-size:12px; padding:4px 9px; color:var(--green); }
+.profile-info { border-block:1px solid var(--line); margin:18px 0 8px; padding-block:20px; display:grid; gap:18px; }
+.profile-info div { display:grid; grid-template-columns:minmax(110px, 33%) minmax(0,1fr); gap:12px; }
+.profile-info dt { color:var(--muted); display:flex; gap:9px; align-items:baseline; font-weight:500; }
+.profile-info dt i { color:var(--green); font-size:15px; }
+.profile-info dd { margin:0; font-weight:600; line-height:1.65; }
+.profile-account-actions button:hover { text-decoration:underline; }
+.profile-account-actions button:last-child { color:#a33535; }
+.profile-availability { display:grid; min-width:0; grid-template-columns:minmax(0,1fr); gap:20px; }
+.profile-card-title { padding:20px var(--pad) 16px; display:flex; align-items:center; gap:10px; }
+.profile-card-title::before { content:''; background:#369267; height:17px; width:4px; border-radius:4px; }
+.availability-body, .director-summary { padding:0 var(--pad) 22px; }
+.availability-body > * + *, .director-summary > * + * { margin-top:16px; }
+.availability-body [data-tour=presence] button { justify-content:flex-start; gap:12px; border-radius:10px; }
+.availability-body [data-tour=presence] button[aria-pressed=true] { cursor:default; }
+.availability-body [data-tour=presence] button i { margin-left:auto; }
+.director-summary .desk-initials { background:var(--leaf); color:var(--forest); }
+.director-summary .truncate { white-space:normal; }
+@media (min-width:851px) {
+  .profile-availability { align-self:stretch; grid-template-rows:1fr auto; }
+  .profile-availability:not(:has(.director-card)) { grid-template-rows:1fr; }
+  .profile-availability > section { display:flex; flex-direction:column; }
+  .availability-body, .availability-body > div:first-child { display:flex; flex-direction:column; flex:auto; }
+  .availability-body [data-tour=presence] { min-height:160px; grid-auto-rows:minmax(46px,1fr); flex:1 0 auto; max-height:290px; }
+}
+@media (max-width:850px) {
+  .profile-grid { grid-template-columns:minmax(0,1fr); gap:16px; }
+  .profile-wrap { max-width:590px; }
+  .profile-top { margin-bottom:14px; }
+  .profile-availability { gap:16px; }
+  .profile-portrait section > div:first-child > span { width:64px; height:64px; font-size:20px; }
+  .profile-portrait section { margin-bottom:14px; }
+  .profile-name h2 { font-size:19px; }
+  .profile-settings { padding:0 13px; }
+  .profile-info { gap:12px; padding-block:15px; }
+  .profile-info div { grid-template-columns:104px minmax(0,1fr); gap:8px; }
+  .profile-info dt { gap:6px; }
+}
+@media (max-width:355px) {
+  .profile-info div { grid-template-columns:1fr; gap:0; }
+  .profile-info dd { padding-left:21px; }
+}
+
+/* Settings occupies the workspace, with one scroll area for the whole page. */
+.desk-main:has(> .settings-page[data-preview]) > :not(.settings-page) { display:none; }
+.settings-page { width:100%; max-width:1100px; margin-inline:auto; padding-block:clamp(18px,3vw,36px); }
+.desk-main:has(> .settings-page) { padding-inline:var(--gutter); }
+.settings-heading { display:flex; align-items:center; gap:14px; margin-bottom:20px; }
+.settings-heading h1 { color:var(--ink); font-weight:750; margin:0; line-height:1.3; }
+.settings-heading > i { color:#798d83; font-size:12px; }
+.settings-heading button { display:flex; align-items:center; gap:10px; color:var(--green); font-weight:600; font-size:14px; min-height:44px; }
+.settings-heading button:hover { text-decoration:underline; }
+.settings-body { display:grid; grid-template-columns:clamp(205px,21vw,240px) minmax(0,1fr); align-items:start; gap:clamp(20px,3vw,40px); }
+.settings-body nav { display:flex; gap:4px; flex-direction:column; position:sticky; top:12px; }
+.settings-body nav button { display:flex; align-items:center; gap:10px; min-height:44px; flex:none; font-weight:550; font-size:13px; color:var(--muted); border-radius:8px; padding:0 12px; white-space:nowrap; }
+.settings-body nav button i { font-size:16px; }
+.settings-body nav button:hover { background:white; color:var(--ink); }
+.settings-body nav button[aria-current] { color:var(--forest); font-weight:700; background:#dceddf; }
+.settings-pane { background:white; border:1px solid var(--line); border-radius:16px; min-width:0; padding:clamp(20px,2.5vw,32px); overflow-wrap:anywhere; }
+.settings-pane[hidden] { display:none; }
+.settings-pane > h2, .personal-form h2 { margin:0 0 20px; font:700 19px/1.35 var(--display); color:var(--ink); }
+.settings-pane .tour-settings > div { flex-wrap:wrap; }
+.pf-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.personal-form fieldset { min-width:0; padding:0; margin:0; border:0; }
+.pf-fields label { display:grid; min-width:0; gap:6px; font-size:13px; color:#35463e; font-weight:600; }
+.pf-fields input, .pf-fields select { min-width:0; width:100%; border:1px solid #c9d6ce; font-weight:450; font-size:14px; min-height:44px; padding:9px 11px; border-radius:9px; background:white; color:var(--ink); }
+.pf-fields :disabled { color:var(--muted); background:var(--canvas); opacity:1; }
+.personal-form p, .pf-security label { font-size:13px; line-height:1.5; color:var(--muted); }
+.personal-form fieldset p { margin:12px 0 0; }
+.pf-security { margin-top:18px; border-top:1px solid var(--line); padding-top:8px; }
+.pf-security summary { padding-block:12px; font-size:14px; color:var(--green); font-weight:650; cursor:pointer; }
+.pf-security > label { min-height:44px; }
+.pf-actions { border-top:1px solid var(--line); margin-top:12px; padding-top:16px; }
+.pf-actions button { padding-inline:18px; margin-left:auto; }
+.pf-actions p { margin:0; flex:1 1 135px; color:var(--green); }
+.pf-actions p[role=alert] { color:#a42525; }
+.release-alert { font-size:13px; padding:14px 16px; border-left:3px solid var(--green); background:#f2f9f4; overflow-wrap:anywhere; }
+.release-alert p { margin:6px 0 10px; }
+.release-alert button { color:var(--green); min-height:40px; }
+.release-alert .btn-primary { color:white; }
+@media (max-width:720px) {
+  .settings-page { max-width:590px; padding-block:12px 22px; }
+  .settings-heading { margin-bottom:4px; gap:10px; }
+  .settings-body { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .settings-body nav { top:0; z-index:4; flex-direction:row; padding-block:6px; border-bottom:1px solid var(--line); }
+  .settings-body nav button { flex:1; flex-direction:column; justify-content:center; min-width:0; gap:0; min-height:46px; padding:2px; font-size:0; }
+  .settings-body nav button::after { content:attr(data-short); font-size:12px; }
+  .settings-pane { padding:16px; }
+  .settings-pane > h2, .personal-form h2 { font-size:17px; margin-bottom:12px; }
+  .pf-fields label { gap:3px; }
+  .personal-form fieldset p { margin-top:8px; font-size:12px; }
+  .pf-security { padding-top:0; margin-top:10px; }
+  .pf-actions { padding-top:12px; margin-top:0; }
+  .pf-fields { grid-template-columns:minmax(0,1fr); gap:9px; }
+  .pf-fields input, .pf-fields select { font-size:16px; }
+  .pf-actions button { width:100%; }
+}
+@media (max-height:480px) {
+  .settings-body nav { padding-block:4px; position:static; }
+  .taskflow-inbox { overflow-y:auto; }
+  .taskflow-inbox > .overflow-y-auto { flex:none; }
+}

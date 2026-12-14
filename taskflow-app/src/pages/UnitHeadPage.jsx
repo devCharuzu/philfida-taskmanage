@@ -1,3 +1,4 @@
+import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import { useTaskStatus } from '../hooks/useTaskStatus'
 import { unitAssignments } from '../lib/unitAssignments'
 import DialogSurface from '../components/DialogSurface'
@@ -31,7 +32,7 @@ export default function UnitHeadPage() {
   }
   const { sync }   = useSync()
 
-  const [tab,          setTab]         = useState('my-tasks')
+  const [tab,          setTab]         = useWorkspaceTab('my-tasks')
   const [monitorFilter, setMonitorFilter] = useState('director')
   const [filterSearch, setFilterSearch]   = useState('')
   const [chat,         setChat]        = useState(null)
@@ -63,7 +64,7 @@ export default function UnitHeadPage() {
     const go = () => setTab('announcements')
     window.addEventListener('open-announcements', go)
     return () => window.removeEventListener('open-announcements', go)
-  }, [])
+  }, [setTab])
 
   useEffect(() => {
     if (session?.Status) setPresence(session.Status)
@@ -189,7 +190,7 @@ export default function UnitHeadPage() {
           {tab === 'announcements' && <AnnouncementsTab />}
 
           {tab === 'profile' && (
-            <UserProfileTab presence={presence} setPresence={setPresence} />
+            <UserProfileTab onSettings={() => setTab('settings')} presence={presence} setPresence={setPresence} />
           )}
 
         </Workspace>

@@ -1,3 +1,4 @@
+import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import DialogSurface from '../components/DialogSurface'
 import { useState, useRef, useEffect, lazy, Suspense } from 'react'
 import { createPortal } from 'react-dom'
@@ -27,7 +28,7 @@ export default function DirectorPage() {
   const { sync }   = useSync()
 
   const admin = session.Role === 'Administrator'
-  const [tab, setTab] = useState(admin ? 'users' : 'monitor')
+  const [tab, setTab] = useWorkspaceTab(admin ? 'users' : 'monitor')
   const [chat,          setChat]          = useState(null)
   const [editTask,      setEditTask]      = useState(null)
   const [lightboxFile,  setLightboxFile]  = useState(null)
@@ -62,7 +63,7 @@ export default function DirectorPage() {
     const go = () => setTab('announcements')
     window.addEventListener('open-announcements', go)
     return () => window.removeEventListener('open-announcements', go)
-  }, [])
+  }, [setTab])
 
   useEffect(() => {
     if (session?.Status) setPresence(session.Status)
@@ -245,7 +246,7 @@ export default function DirectorPage() {
           {tab === 'announcements' && <AnnouncementsTab />}
 
           {tab === 'profile' && (
-            <UserProfileTab presence={presence} setPresence={setPresence} />
+            <UserProfileTab onSettings={() => setTab('settings')} presence={presence} setPresence={setPresence} />
           )}
 
         </Workspace>

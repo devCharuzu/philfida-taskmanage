@@ -15,6 +15,7 @@ import './index.css'
 import './styles/workspace.css'
 import './styles/auth.css'
 import './styles/tasks.css'
+import './styles/profile.css'
 import { unlockAudio } from './lib/notifSound'
 
 // Mobile error boundary component

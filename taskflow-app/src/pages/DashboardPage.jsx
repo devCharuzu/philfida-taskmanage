@@ -1,3 +1,4 @@
+import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import { useTaskStatus } from '../hooks/useTaskStatus'
 import { useState, useEffect } from 'react'
 import { useStore } from '../store/useStore'
@@ -22,7 +23,7 @@ export default function DashboardPage() {
   const [filterSearch, setFilterSearch] = useState('')
   const [presence,     setPresence]     = useState(session?.Status || 'Available')
   const { loadingTask, handleStatusUpdate } = useTaskStatus(session, sync)
-  const [tab,          setTab]          = useState('my-tasks')
+  const [tab,          setTab]          = useWorkspaceTab('my-tasks')
   const [autoUpdateAlert, setAutoUpdateAlert] = useState(null)
   // Sync presence state with session status (H11 fix for refresh persistence)
   // "Read more" in the sign-in popup asks the active page to open its tab.
@@ -30,7 +31,7 @@ export default function DashboardPage() {
     const go = () => setTab('announcements')
     window.addEventListener('open-announcements', go)
     return () => window.removeEventListener('open-announcements', go)
-  }, [])
+  }, [setTab])
 
   useEffect(() => {
     if (session?.Status) setPresence(session.Status)
@@ -132,7 +133,7 @@ export default function DashboardPage() {
               id="panel-profile"
               className="flex-1 flex flex-col overflow-hidden"
             >
-              <UserProfileTab presence={presence} setPresence={setPresence} />
+              <UserProfileTab onSettings={() => setTab('settings')} presence={presence} setPresence={setPresence} />
             </div>
           )}
         </Workspace>

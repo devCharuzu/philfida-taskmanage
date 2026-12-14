@@ -5,7 +5,7 @@ import { staging, production, website } from '../scripts/targets.mjs'
 
 export const releaseCheck = process.argv.includes('--release-offline')
 export const web = releaseCheck ? 'dist' : '.cache/enroll-web'
-export const apk = releaseCheck ? '.cache/check-1.9.3/assets/public' : '.cache/check-1.5/assets/public'
+export const apk = releaseCheck ? '.cache/check-1.9.4/assets/public' : '.cache/check-1.5/assets/public'
 export const previous = '.cache/check-1.4/assets/public'
 export const base = 'http://127.0.0.1:4176'
 export const button = (p,label)=>p.getByRole('button',{ name:label,exact:true })
@@ -36,19 +36,20 @@ export async function openBuild(browser, root, faults, mockApi) {
     if(!file.startsWith(resolve(root)+'/') || !existsSync(file)) return route.fulfill({contentType:'text/html', body:html})
     return route.fulfill({path:file})
   })
-  if(mobile) await p.addInitScript(()=>{
+  if(mobile) await p.addInitScript(version=>{
     window.androidBridge = {}
     const plugins = {TaskFlowDevice:['get','set','remove','widget','updateDownload','openDownloads','installUpdate','takeUpdateTap','updateNotice','notificationSettings','clearStaffNotices'], App:['getLaunchUrl','getInfo'], Browser:['open'], PushNotifications:['checkPermissions','requestPermissions','removeAllDeliveredNotifications','unregister']}
     window.Capacitor = {
       PluginHeaders:Object.entries(plugins).map(([name,methods])=>({name,methods:[
         {name:'addListener'},...methods.map(method=>({name:method,rtype:'promise'}))]})),
       nativeCallback: (plugin,fn,opts,handler)=>{
+        if (opts?.eventName==='backButton') window.qaAndroidBack=handler
         if (opts?.eventName==='appUrlOpen') window.receiveLink=handler
         return 1
       },
       nativePromise:async (plugin,fn,options)=>{
         if(plugin==='Browser') window.openedLogin = options.url
-        if(plugin==='App' && fn==='getInfo')return {version:'1.9.3',build:'13'}
+        if(plugin==='App' && fn==='getInfo')return {version,build:String(10+Number(version.split('.')[2]))}
         if(plugin==='App' && fn==='getLaunchUrl')return {url:sessionStorage.getItem('qaLaunchUrl')}
         if(plugin==='PushNotifications' && fn==='checkPermissions') return {receive:'prompt'}
         if(plugin==='PushNotifications' && fn==='requestPermissions') {window.qaPermission=true;return {receive:'granted'}}
@@ -73,7 +74,7 @@ export async function openBuild(browser, root, faults, mockApi) {
         return {}
       }
     }
-  })
+  }, root.match(/check-(1\.9\.\d+)/)?.[1] || '1.9.3')
   await p.goto(base)
   await wait(p.getByText(releaseCheck ? /Sign in to your PhilFIDA workspace/ : /Staging · Use test accounts only/))
   return p

@@ -5,7 +5,7 @@ The Android project bundles this React app from `dist`. The debug ID is
 `ph.gov.philfida.taskflow`. Each has its own registration in PhilFIDA TaskFlow.
 The web dashboard and Android app use the same Supabase project within each environment.
 
-## Production 1.9.3 · build 13
+## Production 1.9.4 · build 14
 
 Open [Get TaskFlow for Android](https://caraga-tms.vercel.app/android) in the
 phone browser or scan the QR code on the page. Download the APK without signing
@@ -17,13 +17,23 @@ chat alerts in Settings. The app link for Google sign-in is
 
 ### Getting updates
 
-On 1.9.1 or 1.9.2, choose **My profile → Settings → Update TaskFlow** and open the verified APK in Downloads. If an older version stalls, use the [direct TaskFlow download](https://caraga-tms.vercel.app/android/download). Install over the existing production app and confirm **Update**. Automatic notices start after you open 1.9.3.
+On 1.9.2, the bell shows instructions. Choose **My profile → Settings → Update TaskFlow** to start the transfer. The older bell can only mark an informational message read. On 1.9.3, the existing prompt or Settings can start the download. Both versions fetch the latest signed build directly. Keep the production app installed to upgrade in place. If an old transfer has stalled, use the [direct TaskFlow download](https://caraga-tms.vercel.app/android/download).
 
-Starting with 1.9.3, TaskFlow checks at launch, on resume, on reconnect and every 30 minutes while visible. Android also schedules an hourly network check that can be delayed by battery and connectivity restrictions. Choose **My profile → Settings → App update alerts** to allow phone notifications. This works independently of staff sign-in and task or chat preferences. The in-app prompt remains available without notification permission. **Later** hides the prompt for a day. A new build can still appear immediately. Web staff can dismiss the Android release banner once per version.
+On 1.9.4, open the notification bell and select **Update TaskFlow**. The website shows **Download APK** in the bell. Release notices participate in search, unread counts, Mark all read and Clear. To find a cleared update, go to **My profile → Settings → App**. No banner or in-app update dialog appears on this build.
+
+TaskFlow checks at launch, resume, reconnect and every 30 minutes while visible. Android schedules an hourly check subject to connectivity and battery restrictions. Enable **Settings → Alerts → App update alerts** for phone notifications. These work independently of staff sign-in and task or chat alerts. The bell works without phone notification permission.
 
 Tap the notification to review, or choose its **Update** action to start downloading the advertised version. The in-app **Update TaskFlow** button starts the same transfer. Leave the screen and return to Settings to check progress. After file size and SHA-256 verification, tap **Install update**. If Android asks for permission to install from TaskFlow, allow it and tap **Install update** again. Confirm **Update** in the Android installer. **Open Downloads** is also available after verification. Check connectivity and storage before using **Retry download**.
 
+To exercise the old interface, extract the signed 1.9.2 assets under `.cache/check-1.9.2/`, keep the target APK under `.cache/production-builds/` and run `EXPECT_VERSION=1.9.4 node qa/legacy-update.mjs --release-offline`. Add `--public-apk` to check live public metadata and bytes. Login and inbox data stay synthetic. The bridge is simulated in Chrome.
+
 To test the signed bundle, run `node qa/android-update.mjs --release-offline` after extracting the APK assets. The test simulates interruption, retry and returning to Settings. For the actual network check, run the debug instrumentation suite on an isolated Android emulator with `-e updateCode <published-code> -e updateBytes <size> -e updateHash <sha256>` passed to `adb shell am instrument -w`. The opt-in test downloads the public release into Downloads without a staff session.
+
+### Profile and Settings
+
+Select your photo or initials, then **Settings** or **Edit details**. Settings is a workspace page with its own URL for each role. On Android, choose **Details**, **Alerts**, **App**, **Tour** or **Tools** (Administrator only). On desktop these appear in the sidebar. The arrow returns to My profile.
+
+Edit your name and designation under **Personal details**. Only a Director can change their own office. Google manages email and password for Google sign-in. Manual accounts can change email or expand **Change password**. Both changes require signing in again. Choose **Save changes** before leaving.
 
 ### Suggestions and bug reports
 
@@ -43,11 +53,11 @@ Choose **Wellness Leave** in **My profile → Schedule Leave**, **Edit availabil
 
 All five roles can use **My profile → Add photo**. Select a JPG, PNG or WebP up to 10 MB, check the square preview, then choose **Save photo**. The app stores a resized portrait. Use **Change photo** or **Remove** to replace or remove it.
 
-For the regional Administrator, install 1.9.3 and follow [first sign-in](../supabase/operations/REGIONAL-ACCESS.md). Select **Show passwords** during activation or recovery to reveal both entries. Existing staff can update in place. Run `node qa/administrator.mjs --release-offline` with both built clients to check the editor and upload limits against synthetic accounts.
+For the regional Administrator, install 1.9.4 and follow [first sign-in](../supabase/operations/REGIONAL-ACCESS.md). Select **Show passwords** during activation or recovery to reveal both entries. Existing staff can update in place. Run `node qa/administrator.mjs --release-offline` with both built clients to check the editor and upload limits against synthetic accounts.
 
 ### Home screen widget
 
-In **My profile → Settings → Home screen widget**, enable **Show my tasks**.
+In **My profile → Settings → App → Home screen widget**, enable **Show my tasks**.
 Tap **Add to home screen** and confirm placement. If the launcher does not
 offer placement, long-press an empty area of the home screen and open
 **Widgets → TaskFlow**. Drag the widget into place and resize as needed.
@@ -82,7 +92,7 @@ the original signing identity. Store the production Firebase client file at
 `android/app/google-services.json`.
 
 After building both clients, extract `assets/public/*` from the signed APK to
-`.cache/check-1.9.3/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
+`.cache/check-1.9.4/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
 cold and warm Google returns. Verify sign-in and locked-screen notifications
 on an approved phone before treating delivery timing as measured.
 
@@ -184,7 +194,7 @@ staging directly. It does not need the Mac's address.
    This sample task was already accepted during testing. Use **Dispatch** on
    the Mac to assign a new task to **Test Employee**. Allow about 15 seconds
    for refresh, accept it on the phone and check its status on the Mac.
-5. On the phone, open **My profile → Settings → Android alerts**. Enable
+5. On the phone, open **My profile → Settings → Alerts → Android alerts**. Enable
    **Tasks** and **Chat**, grant permission and wait for **Phone registered in staging.**
    You do not need to copy the token. Tap **Send a test alert**. On the Mac, open **Director → Monitor →
    Phone tests** to verify the sender and record real task and chat observations.
@@ -282,7 +292,7 @@ Use `npm run test:browser-push` for a simulated event with no TaskFlow tab open.
 Keep the standalone worker and the Vercel cron endpoint disabled on production.
 Use only one delivery runner per environment.
 
-In Profile → Settings, enable Tasks or Chat, grant notification permission, then
+In My profile → Settings → Alerts, enable Tasks or Chat, grant notification permission, then
 send a test alert and lock the phone. Check the real task and chat journeys too.
 The inbox remains available if permission is denied. A new session is required
 after 30 minutes of inactivity. Enrollment expires with the session. Explicit

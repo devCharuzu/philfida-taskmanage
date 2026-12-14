@@ -24,7 +24,7 @@ export default function DeveloperTools({ region }) {
       window.dispatchEvent(new Event('taskflow-sync'))
       const info = await staffAction('diagnostics')
       const client = android ? await App.getInfo() : null
-      setData({ ...info, build: client ? 'Android ' + client.version + ' (' + client.build + ')' : 'Web 1.9.3 · ' + (import.meta.env.VITE_WEB_REVISION || 'production') })
+      setData({ ...info, build: client ? 'Android ' + client.version + ' (' + client.build + ')' : 'Web 1.9.4 · ' + (import.meta.env.VITE_WEB_REVISION || 'production') })
     } catch (error) {
       if (!alert) setData(null)
       setNote(alert ? 'Check your alert settings and wait 30 seconds between tests.' : 'Unable to reach the regional service.')
@@ -32,7 +32,7 @@ export default function DeveloperTools({ region }) {
   }
   const report = data && JSON.stringify({ region, build: data.build, checkedAt: data.checkedAt, lastSync: sync,
     sessions: data.sessions, alerts: data.alerts }, null, 2)
-  return <details className="mt-3 rounded-xl border border-slate-200 p-3.5 text-xs text-slate-600 space-y-3"
+  return <details open className="mt-3 rounded-xl border border-slate-200 p-3.5 text-xs text-slate-600 space-y-3"
     onToggle={event => { if (event.currentTarget.open && !data && !busy) check() }}>
     <summary className="font-semibold text-sm text-slate-800 cursor-pointer">Developer tools</summary>
     <p className="font-semibold">{region} · {busy ? 'Checking…' : data ? 'Connected at ' + new Date(data.checkedAt).toLocaleTimeString() : 'No result'}</p>

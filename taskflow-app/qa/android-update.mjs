@@ -8,7 +8,7 @@ import { website, production } from '../scripts/targets.mjs'
 
 assert.ok(releaseCheck)
 const bytes = Buffer.from('APK test data')
-const release = { version_code:14, version_name:'QA', minimum_code:7, bytes:bytes.length,
+const release = { version_code:15, version_name:'QA', minimum_code:7, bytes:bytes.length,
   sha256:createHash('sha256').update(bytes).digest('hex') }
 const user = { ID:'fixture', Name:'QA Example', Role:'Employee', Region:'Region XIII', Status:'Available',
   AccountStatus:'Active', authMethod:'manual' }
@@ -23,9 +23,9 @@ try {
   }
   const p=await openBuild(browser,process.env.UPDATE_BUNDLE || apk,faults,mock)
   p.setDefaultTimeout(6000)
-  let published={...release,version_code:13}
+  let published={...release,version_code:14}
   await p.route(website+'/api/android-release',route=>route.fulfill({json:{ release:published,
-    url:production+'/storage/v1/object/sign/taskflow-releases/taskflow-14.apk?token=fixture' }}))
+    url:production+'/storage/v1/object/sign/taskflow-releases/taskflow-15.apk?token=fixture' }}))
   await p.evaluate(user=>localStorage.setItem('taskflow_tour_'+JSON.stringify([user.ID,user.Role]),'off'),user)
   await p.fill('#login-id',user.ID)
   await p.fill('#login-pass','example-only')
@@ -45,14 +45,16 @@ try {
       return {state:window.qaPhase, bytes:window.qaUpdateBytes || 5}
     }
   },release)
-  const alert = p.getByRole('dialog',{name:'TaskFlow update available'})
+  const alert = p.locator('.taskflow-inbox .release-alert')
+  const bell=p.locator('[aria-label="Notifications"]')
+  const closeInbox=()=>p.locator('[aria-label="Close notifications"]').click()
   const resume = () => p.evaluate(()=>window.dispatchEvent(new Event('taskflow-resume')))
   const tap = code => p.evaluate(value=>{
     window.qaTap=value
     window.dispatchEvent(new Event('taskflow-update'))
   },code)
   await resume()
-  await p.waitForFunction(()=>window.qaNotice===13)
+  await p.waitForFunction(()=>window.qaNotice===14)
   assert.equal(await alert.count(),0)
   published={...release,sha256:'broken'}
   await resume()
@@ -60,22 +62,24 @@ try {
   assert.equal(await alert.count(),0)
   published=release
   await resume()
+  await p.waitForFunction(()=>window.qaNotice===15)
+  await bell.getByText('1').waitFor()
+  assert.equal(await p.getByText(/TaskFlow for Android QA/).count(),0)
+  await bell.click()
   await alert.waitFor()
-  assert.equal(await p.evaluate(()=>window.qaNotice),14)
+  assert.equal(await p.evaluate(()=>window.qaNotice),15)
   assert.equal(await p.evaluate(()=>!!window.qaPermission),false)
-  await alert.getByRole('button',{name:'Later'}).click()
+  await closeInbox()
   await resume()
   await p.waitForTimeout(300)
   assert.equal(await alert.count(),0)
-  await tap(-1)
+  await bell.click()
   await alert.waitFor()
   assert.equal(await p.evaluate(()=>window.qaStarts),0)
-  await alert.getByRole('button',{name:'Later'}).click()
-  await p.locator('.desk-account').click()
-  await p.locator('[data-tour=settings]').click()
-  const update=p.getByRole('button',{name:'Update TaskFlow'})
-  await p.getByRole('button',{name:'App update alerts'}).click()
-  await p.waitForFunction(()=>window.qaPermission)
+  await p.getByRole('button',{name:/^Unread/}).click()
+  await p.getByLabel('Search notifications').fill('update')
+  await alert.waitFor()
+  const update=alert.getByRole('button',{name:'Update TaskFlow'})
   await update.evaluate(button=>{for(let i=0;i<25;i++)button.click()})
   const progress = p.getByRole('progressbar',{name:'TaskFlow download'})
   await progress.waitFor()
@@ -83,8 +87,13 @@ try {
   assert.equal(await update.count(),0)
   assert.equal(await p.getByText('Download in browser').count(),0)
   assert.equal(await p.getByText('Install update').count(),0)
-  await p.locator('.settings-modal [aria-label="Close"]').click()
+  await closeInbox()
+  await p.locator('.desk-account').click()
   await p.locator('[data-tour=settings]').click()
+  await p.locator('.settings-body nav').getByText('Notifications').click()
+  await p.getByRole('button',{name:'App update alerts'}).click()
+  await p.waitForFunction(()=>window.qaPermission)
+  await p.locator('.settings-body nav').getByText('Mobile app').click()
   await progress.waitFor()
   assert.equal(await p.evaluate(()=>window.qaStarts),1)
   await p.evaluate(()=>window.qaPhase='failed')
@@ -110,21 +119,24 @@ try {
   assert.equal(result.done,true)
   assert.equal(result.handedToBrowser,false)
   assert.equal(result.idle,false)
-  await p.locator('.settings-modal [aria-label="Close"]').click()
+  await p.locator('.settings-heading button').click()
   await p.evaluate(()=>window.qaPhase='idle')
-  await tap(13)
+  await tap(-1)
+  await alert.waitFor()
+  await closeInbox()
+  await tap(14)
   await alert.waitFor()
   assert.equal(await p.evaluate(()=>window.qaStarts),2)
-  await tap(14)
+  await tap(15)
   await progress.waitFor()
   assert.equal(await p.evaluate(()=>window.qaStarts),3)
   await p.evaluate(()=>{for(let i=0;i<25;i++)window.dispatchEvent(new Event('taskflow-resume'))})
   await p.waitForTimeout(1200)
   assert.equal(await p.evaluate(()=>window.qaStarts),3)
   assert.equal(await p.evaluate(()=>!!window.openedLogin),false)
-  console.log('PASS in-app prompt, permission, review vs update, rapid taps, progress, retry, installer and no external browser')
+  console.log('PASS native bell only, permission, review vs update, rapid taps, progress, retry, installer and no external browser')
   const desktop=await openBuild(browser,web,faults,mock)
-  const appUrl=base+'/android/download?version=14'
+  const appUrl=base+'/android/download?version=15'
   await desktop.route(base+'/api/android-release',route=>route.fulfill({json:{release:published,url:appUrl}}))
   let fetched=0
   await desktop.route(appUrl,route=>{
@@ -136,19 +148,26 @@ try {
   await desktop.fill('#login-pass','example-only')
   await desktop.locator('form button[type=submit]').click()
   await desktop.getByRole('button',{name:'Close scheduled availability'}).click()
-  const banner=desktop.getByText('TaskFlow for Android QA is available.')
+  const banner=desktop.getByText(/TaskFlow for Android QA is available/)
+  const webBell=desktop.locator('[aria-label="Notifications"]')
+  await webBell.getByText('1').waitFor()
+  assert.equal(await banner.count(),0)
+  await webBell.click()
+  await desktop.getByRole('button',{name:'Mark all read'}).click()
+  assert.equal(await webBell.innerText(),'')
   await banner.waitFor()
   const received=desktop.waitForEvent('download',{timeout:6000})
   await desktop.getByRole('button',{name:'Download APK'}).evaluate(el=>{for(let i=0;i<25;i++)el.click()})
-  assert.equal((await received).suggestedFilename(),'taskflow-14.apk')
+  assert.equal((await received).suggestedFilename(),'taskflow-15.apk')
   assert.equal(fetched,1)
-  await desktop.getByRole('button',{name:'Dismiss',exact:true}).click()
+  await desktop.getByRole('button',{name:'Clear',exact:true}).click()
   await desktop.evaluate(()=>window.dispatchEvent(new Event('online')))
   await desktop.waitForTimeout(300)
+  await webBell.click()
   assert.equal(await banner.count(),0)
-  published={...release,version_code:15,version_name:'next'}
+  published={...release,version_code:16,version_name:'next'}
   await desktop.evaluate(()=>window.dispatchEvent(new Event('online')))
-  await desktop.getByText('TaskFlow for Android next is available.').waitFor()
-  console.log('PASS website update alert, one transfer across 25 presses and dismissal per release')
+  await desktop.getByText(/TaskFlow for Android next is available/).waitFor()
+  console.log('PASS website bell only, one transfer across 25 presses and dismissal per release')
   assert.deepEqual(faults,[])
 } finally { await browser.close() }
