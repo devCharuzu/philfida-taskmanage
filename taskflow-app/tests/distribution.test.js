@@ -138,41 +138,63 @@ test('production edge gateway keeps service credentials out of the web host', as
   }
 })
 
-test('stable QR download redirects to a fresh published APK only, without a staff session', async () => {
+test('the stable APK endpoint streams full and resumed downloads without exposing storage links', async () => {
   const { default: androidRelease } = await import('../api/android-release.js')
+  const { Writable } = await import('node:stream')
   const env = { VERCEL_ENV:'production', TASKFLOW_ANDROID_ENV:'production', TASKFLOW_SERVICES:'edge',
     TASKFLOW_GATEWAY_JWT:'public-gateway', SUPABASE_URL:production, VITE_SUPABASE_URL:production }
   const saved = Object.fromEntries(Object.keys(env).map(k => [k,process.env[k]]))
   const originalFetch = globalThis.fetch
   const apk = production + '/storage/v1/object/sign/taskflow-releases/taskflow-7.apk?token=fixture'
-  const req = {method:'GET', headers:{}, query:{path:'ignored'}}
-  const res = {setHeader(k,v){this[k]=v}, redirect(code,url){this.code=code; this.url=url},
-    status(code){this.code=code; return this}, end(){}, json(result){this.result=result}}
-  let data
+  const file = Buffer.from('APK example')
+  const release = {version_code:7,bytes:file.length,sha256:createHash('sha256').update(file).digest('hex')}
+  let url = apk, remoteStatus = 200
+  async function run(method='GET',headers={},version='7') {
+    const chunks = []
+    const res = Object.assign(new Writable({write(chunk,_enc,done){ chunks.push(chunk); done() }}),{
+      setHeader(k,v){this[k]=String(v)}, redirect(code,target){this.code=code;this.url=target},
+      status(code){this.code=code;return this},json(result){this.result=result},
+    })
+    await androidRelease({method,headers,query:{version},body:{download:true}},res)
+    return {code:res.code,file:Buffer.concat(chunks),res}
+  }
   try {
     Object.assign(process.env,env)
-    globalThis.fetch = async (_,init) => {
+    globalThis.fetch = async (target,init) => {
+      if (String(target)===apk) {
+        assert.equal(init.redirect,'error')
+        assert.equal(init.headers.Authorization,undefined)
+        if (remoteStatus!==200) return new Response('error',{status:remoteStatus})
+        if (init.headers.Range==='bytes=4-10') {
+          return new Response(file.subarray(4),{status:206,headers:{'Content-Range':'bytes 4-10/11'}})
+        }
+        return new Response(file)
+      }
       assert.equal(init.headers['x-taskflow-session'],undefined)
-      assert.deepEqual(JSON.parse(init.body),{download:true})
-      return Response.json(data)
+      return Response.json(url ? {release,url} : {release:null})
     }
-    for (const url of [apk, null, 'https://example.org/other.apk', apk.replace('taskflow-7','taskflow-5')]) {
-      data = url ? {release:{version_code:7},url} : {release:null}
-      await androidRelease(req,res)
-      assert.equal(res.code,302)
-      assert.match(res['Cache-Control'],/no-store/)
-      assert.equal(res.url,url===apk ? apk : '/android')
-      await androidRelease({...req,query:{version:'7'}},res)
-      assert.equal(res.code,url===apk ? 302 : 503, 'APK requests must never receive the HTML guide')
+    const full = await run()
+    assert.equal(full.code,200)
+    assert.deepEqual(full.file,file)
+    assert.equal(full.res.url,undefined)
+    assert.match(full.res['Content-Disposition'],/attachment; filename="taskflow-7.apk"/)
+    assert.match(full.res['Cache-Control'],/no-store/)
+    for (const origin of [website,'https://localhost']) {
+      const {res} = await run('POST',{origin})
+      assert.equal(res.result.url,website+'/android/download?version=7')
     }
-    data = {release:{version_code:7},url:apk}
-    await androidRelease({...req,query:{version:'6'}},res)
-    assert.equal(res.code,409, 'do not silently upgrade a different build during a retry')
-    const post = {method:'POST',body:{download:true}}
-    await androidRelease({...post,headers:{origin:'https://localhost'}},res)
-    assert.equal(res.result.url,website+'/android/download?version=7')
-    await androidRelease({...post,headers:{origin:website}},res)
-    assert.equal(res.result.url,apk)
+    const partial = await run('GET',{range:'bytes=4-',authorization:'ignored'})
+    assert.equal(partial.code,206)
+    assert.equal(partial.res['Content-Range'],'bytes 4-10/11')
+    assert.deepEqual(partial.file,file.subarray(4))
+    assert.equal((await run('HEAD')).file.length,0)
+    assert.equal((await run('GET',{range:'bytes=20-'})).code,416)
+    assert.equal((await run('GET',{},'6')).code,409)
+    remoteStatus=403
+    assert.equal((await run()).code,503)
+    for (url of [null,'https://example.org/other.apk', apk.replace('taskflow-7','taskflow-5')]) {
+      assert.equal((await run()).code,503)
+    }
   } finally {
     globalThis.fetch = originalFetch
     for (const [key,value] of Object.entries(saved)) {
