@@ -5,6 +5,8 @@ import Suggestions from './Suggestions'
 import { feedback } from '../lib/api'
 import NotificationBell from './NotificationBell'
 import WorkspaceTour from './WorkspaceTour'
+import { UpdateNotice } from './AndroidSettings'
+import { android } from '../lib/platform'
 import { UpcomingAvailabilityButton } from './UpcomingAvailabilityPanel'
 
 const views = {
@@ -105,6 +107,7 @@ export default function Workspace({ tab, setTab, setMonitorFilter, setDrawerOpen
         </div>
       </header>
       <main id="workspace" ref={main} tabIndex={-1} className="desk-main" aria-label={views[tab]?.[1]}>
+        {!android && <UpdateNotice />}
         {tab === 'suggestions' || tab === 'inbox'
           ? <Suggestions key={session.ID} session={session} onCount={setOpenReports} />
           : children}

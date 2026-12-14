@@ -12,7 +12,7 @@ const project = 'https://fixture.supabase.co'
 const file = Buffer.from('Local download fixture')
 const release = {version_code:9,version_name:'QA',minimum_code:2,notes:'QA only',
   sha256:createHash('sha256').update(file).digest('hex'),bytes:file.length}
-const target = project + '/storage/v1/object/sign/taskflow-releases/taskflow-9.apk?token=fixture'
+const target = origin + '/android/download?version=9'
 await build({
   logLevel:'warn',envDir:false,envPrefix:'IGNORE_ALL_ENV_',
   define:{
@@ -34,7 +34,7 @@ try {
     const url = new URL(request.url())
     if (url.href === target) {
       downloads++
-      return route.fulfill({body:file,contentType:'application/vnd.android.package-archive',
+      return route.fulfill({body:mode==='corrupt'?Buffer.alloc(file.length):file,contentType:'application/vnd.android.package-archive',
         headers:{'Content-Disposition':'attachment; filename="taskflow-9.apk"'}})
     }
     if (url.origin === project) {
@@ -46,7 +46,7 @@ try {
       assert.equal(request.headers().authorization, undefined)
       if (!request.postDataJSON().download) return route.fulfill({json:{release:mode==='none'?null:release}})
       if (mode === 'revoked') return route.fulfill({json:{release:null}})
-      return route.fulfill({json:{url:target,release:mode==='changed'?{...release,sha256:'changed'}:release}})
+      return route.fulfill({json:{url:mode==='external'?project+'/storage/v1/object/sign/old':target,release:mode==='changed'?{...release,sha256:'changed'}:release}})
     }
     const path = resolve(root,'.'+url.pathname)
     if (path.startsWith(root+'/') && existsSync(path)) return route.fulfill({path})
@@ -59,12 +59,18 @@ try {
   const code = page.getByRole('img',{name:'QR code to download TaskFlow for Android'})
   assert.equal(await button.count(),0)
   assert.equal(await code.count(),0)
-  for (mode of ['changed','revoked']) {
+  for (mode of ['changed','revoked','external']) {
     await page.reload()
     await button.click()
     await page.getByText('Download unavailable. Refresh and try again.').waitFor()
     assert.equal(downloads,0)
   }
+  mode = 'corrupt'
+  await page.reload()
+  await button.click()
+  await page.getByText('Download unavailable. Refresh and try again.').waitFor()
+  assert.equal(downloads,1)
+  downloads=0
   mode = 'valid'
   await page.reload()
   await code.waitFor()
@@ -76,8 +82,8 @@ try {
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     if (process.env.QA_SCREENSHOTS) await page.screenshot({path:'.cache/android-page-'+width+'.png',fullPage:true})
   }
-  const pending = page.waitForEvent('download')
-  await button.click()
+  const pending = page.waitForEvent('download',{timeout:6000})
+  await button.evaluate(el=>{for(let i=0;i<25;i++)el.click()})
   const download = await pending
   assert.equal(download.suggestedFilename(),'taskflow-9.apk')
   assert.deepEqual(readFileSync(await download.path()),file)
@@ -91,5 +97,5 @@ try {
   await page.locator('#login-id').waitFor()
   assert.equal(new URL(page.url()).pathname,'/')
   assert.deepEqual(errors,[])
-  console.log('PASS public /android, QR, unpublished, changed, revoked and valid downloads, login link and protected workspace')
+  console.log('PASS public /android, QR, unpublished, changed, revoked, external, corrupt and valid downloads with repeated presses, login link and protected workspace')
 } finally { await browser.close() }

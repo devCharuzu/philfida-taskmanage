@@ -3,7 +3,8 @@ import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useStore } from './store/useStore'
 import { useAccess } from './hooks/useAccess'
 import AlertDestination from './components/AlertDestination'
-import { DownloadPage } from './components/AndroidSettings'
+import { android } from './lib/platform'
+import { DownloadPage, UpdateNotice } from './components/AndroidSettings'
 import { ensureServiceWorker, permissionState, desktopDisabled, subscribeToPush } from './lib/notifications'
 import { savePushSubscription } from './lib/api'
 import LoginPage     from './pages/LoginPage'
@@ -107,6 +108,7 @@ export default function App() {
   if (signingOut) return <main role="status" className="grid min-h-screen place-items-center">Signing out…</main>
   return (
     <>
+    {android && <UpdateNotice />}
     {offline && <button role="status" className="fixed top-0 inset-x-0 z-[10000] bg-amber-100 p-2 text-sm text-amber-950" onClick={() => window.location.reload()}>Connection lost · Tap to reconnect</button>}
     {hydrated && session && <AlertDestination key={"alert-" + session.ID} session={session} />}
     {!downloadPage && session && <AnnouncementPopup key={'news-' + session.ID} onOpenAnnouncements={goToAnnouncements} />}

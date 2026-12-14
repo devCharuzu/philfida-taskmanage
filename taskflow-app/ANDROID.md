@@ -5,7 +5,7 @@ The Android project bundles this React app from `dist`. The debug ID is
 `ph.gov.philfida.taskflow`. Each has its own registration in PhilFIDA TaskFlow.
 The web dashboard and Android app use the same Supabase project within each environment.
 
-## Production 1.9.2 · build 12
+## Production 1.9.3 · build 13
 
 Open [Get TaskFlow for Android](https://caraga-tms.vercel.app/android) in the
 phone browser or scan the QR code on the page. Download the APK without signing
@@ -15,11 +15,13 @@ chat alerts in Settings. The app link for Google sign-in is
 `https://caraga-tms.vercel.app/android/callback`. Check the fingerprint at
 [Android App Links](https://caraga-tms.vercel.app/.well-known/assetlinks.json).
 
-### Updating from Settings
+### Getting updates
 
-If the download in an older version stalls, open [the Android page](https://caraga-tms.vercel.app/android) in the phone browser. Install the APK over the existing app and tap **Update**. Keep the existing app installed.
+On 1.9.1 or 1.9.2, choose **My profile → Settings → Update TaskFlow** and open the verified APK in Downloads. If an older version stalls, use the [direct TaskFlow download](https://caraga-tms.vercel.app/android/download). Install over the existing production app and confirm **Update**. Automatic notices start after you open 1.9.3.
 
-From 1.9.1 onward, **My profile → Settings → Update TaskFlow** starts an Android download for the displayed version. Close Settings at any time and return to see progress. After TaskFlow checks the size and SHA-256, tap **Open Downloads**, select the TaskFlow APK for that build and tap **Update**. On failure, check connectivity and storage and tap **Retry download**. Reopen Settings to check for a newer build.
+Starting with 1.9.3, TaskFlow checks at launch, on resume, on reconnect and every 30 minutes while visible. Android also schedules an hourly network check that can be delayed by battery and connectivity restrictions. Choose **My profile → Settings → App update alerts** to allow phone notifications. This works independently of staff sign-in and task or chat preferences. The in-app prompt remains available without notification permission. **Later** hides the prompt for a day. A new build can still appear immediately. Web staff can dismiss the Android release banner once per version.
+
+Tap the notification to review, or choose its **Update** action to start downloading the advertised version. The in-app **Update TaskFlow** button starts the same transfer. Leave the screen and return to Settings to check progress. After file size and SHA-256 verification, tap **Install update**. If Android asks for permission to install from TaskFlow, allow it and tap **Install update** again. Confirm **Update** in the Android installer. **Open Downloads** is also available after verification. Check connectivity and storage before using **Retry download**.
 
 To test the signed bundle, run `node qa/android-update.mjs --release-offline` after extracting the APK assets. The test simulates interruption, retry and returning to Settings. For the actual network check, run the debug instrumentation suite on an isolated Android emulator with `-e updateCode <published-code> -e updateBytes <size> -e updateHash <sha256>` passed to `adb shell am instrument -w`. The opt-in test downloads the public release into Downloads without a staff session.
 
@@ -41,7 +43,7 @@ Choose **Wellness Leave** in **My profile → Schedule Leave**, **Edit availabil
 
 All five roles can use **My profile → Add photo**. Select a JPG, PNG or WebP up to 10 MB, check the square preview, then choose **Save photo**. The app stores a resized portrait. Use **Change photo** or **Remove** to replace or remove it.
 
-For the regional Administrator, install 1.9.2 and follow [first sign-in](../supabase/operations/REGIONAL-ACCESS.md). Select **Show passwords** during activation or recovery to reveal both entries. Existing staff can update in place. Run `node qa/administrator.mjs --release-offline` with both built clients to check the editor and upload limits against synthetic accounts.
+For the regional Administrator, install 1.9.3 and follow [first sign-in](../supabase/operations/REGIONAL-ACCESS.md). Select **Show passwords** during activation or recovery to reveal both entries. Existing staff can update in place. Run `node qa/administrator.mjs --release-offline` with both built clients to check the editor and upload limits against synthetic accounts.
 
 ### Home screen widget
 
@@ -80,7 +82,7 @@ the original signing identity. Store the production Firebase client file at
 `android/app/google-services.json`.
 
 After building both clients, extract `assets/public/*` from the signed APK to
-`.cache/check-1.9.2/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
+`.cache/check-1.9.3/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
 cold and warm Google returns. Verify sign-in and locked-screen notifications
 on an approved phone before treating delivery timing as measured.
 
@@ -268,8 +270,7 @@ Production Vercel uses `TASKFLOW_ANDROID_ENV=production`, `TASKFLOW_SERVICES=edg
 `VITE_VAPID_PUBLIC_KEY`. Deploy `taskflow-services` and `taskflow-sender` to
 the live Supabase project with JWT verification enabled. Supabase holds
 `TASKFLOW_FCM_JSON`, `TASKFLOW_VAPID_PUBLIC` and `TASKFLOW_VAPID_PRIVATE`.
-The public release endpoint can sign only the latest published APK. Each signed
-URL expires in 60 seconds. Push requests still require staff authorization.
+TaskFlow streams the latest published APK. The storage signature stays on the server and expires after 60 seconds. Push requests still require staff authorization.
 The scheduled sender consumes a one-use proof and only processes queued events.
 See [database operations](../supabase/README.md) for validation and scheduling.
 
@@ -346,8 +347,10 @@ upload an immutable APK to the private `taskflow-releases` bucket, read it back,
 its version, size and SHA-256. No publishing runs during a normal build.
 
 The public download page is `/android`. The QR code contains the permanent
-`/android/download` URL, which redirects to a freshly signed APK link or
-back to the page if no release is available. The public API omits release
+`/android/download` URL. A successful request returns the file directly with range support.
+If no release is available the QR link returns to the Android page. A pinned
+version that has been replaced returns HTTP 409 so a partial file cannot be
+combined with a different build. The public API omits release
 notes. Settings offers a download or update when a published APK exists. To withdraw a
 release set its `android_releases.published` flag to false. Keep the web app
 available and ship a fix with a higher version code and the same certificate.

@@ -47,7 +47,7 @@ export async function enableAlerts(choices, prompt = false) {
   if (!enabled || receive !== 'granted') {
     registering = null
     localStorage.removeItem(preferences)
-    await Push.removeAllDeliveredNotifications()
+    await Device.clearStaffNotices().catch(() => Push.removeAllDeliveredNotifications())
     await staffAction('disable', { installation: id })
     return enabled ? 'Alerts are off. Your inbox is still available.' : 'Alerts are off.'
   }
@@ -78,7 +78,7 @@ export async function clearAndroid(explicit) {
     localStorage.removeItem(GOOGLE_REQUEST)
   }
   if (!pushConfigured) return
-  await Push.removeAllDeliveredNotifications()
+  await Device.clearStaffNotices().catch(() => Push.removeAllDeliveredNotifications())
   if (explicit) await Push.unregister()
 }
 

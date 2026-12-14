@@ -7,6 +7,19 @@ git already does. What it adds is the part git cannot recover: *what a change wa
 for*, *what else it touched* (SQL patches, Vercel env vars, Supabase state), and
 *what has to be undone alongside the code* so a revert actually lands.
 
+## [2026-12-14] TaskFlow Android 1.9.3 · Update alerts and direct downloads
+
+[Direct APK](https://caraga-tms.vercel.app/android/download) · build 13
+· SHA-256 `5caa1983e0c5fc93050f97c9e444970f8f6c7b58428fb3ca9382c694b5e6a458`
+
+Android now includes the workspace and duplicate submission fixes below. Open 1.9.3 once to begin checking for future releases in the app and in the background. Allow notifications in **Settings → App update alerts**. The web workspace displays a dismissible Android release notice.
+
+Older downloads redirected to a temporary storage URL. Commit `0e2e577` keeps the storage signature on the server and serves full or resumed downloads through TaskFlow. The app reuses one transfer per version. It checks the APK size and SHA-256 before opening the Android installer for confirmation.
+
+**Checks.** An Android 15 emulator upgraded from 1.9.2, launched 1.9.3 and ran its background job. Native tests covered notification deduplication, staff alert cleanup, a real public download and the installer URI. Chrome exercised a simulated future update, 25 rapid taps, interrupted downloads, permission handling and rejection of external links or invalid files.
+
+**Recovery.** Withdraw build 13 by marking only that release unpublished. Keep the direct download endpoint and the additive database migrations. To replace an installed build, publish a higher version signed by the same certificate.
+
 ## [2026-12-14] TaskFlow web 1.9.3 · Concurrent work and repeat submissions
 
 **Workspace.** Web refreshes previously requested six collections independently. With a 1,000-row REST limit, older tasks and comments filled the page and hid recent work. Migration `20261214064825` adds a single caller-scoped snapshot. It keeps the 20-item bell preview and sends only a revision when the workspace is unchanged. The browser queues one follow-up read during a slow refresh.

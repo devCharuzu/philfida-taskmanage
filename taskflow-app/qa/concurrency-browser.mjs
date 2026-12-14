@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { web, openBuild, releaseCheck, button } from './builds.mjs'
+import { web, apk, openBuild, releaseCheck, button } from './builds.mjs'
 
 // Called only by the isolated synthetic PostgreSQL load test. No hosted calls.
 export async function exerciseButtons(db, read, submit) {
   assert.ok(releaseCheck)
+  for (const bundle of [web, apk]) await exerciseBundle(bundle, db, read, submit)
+}
+
+async function exerciseBundle(bundle, db, read, submit) {
+  const platform = bundle === web ? 'web' : 'Android'
+  const message = 'Test response loss on ' + platform
   const browser = await chromium.launch({ channel:'chrome' })
   const faults = []
   const calls = []
@@ -15,7 +21,7 @@ export async function exerciseButtons(db, read, submit) {
   let logins = 0
   let loseReply = true
   try {
-    const page = await openBuild(browser,web,faults,async (route,url)=>{
+    const page = await openBuild(browser,bundle,faults,async (route,url)=>{
       const req = route.request()
       const path = url.pathname.split('/').at(-1)
       const json = body=>route.fulfill({json:body})
@@ -61,7 +67,7 @@ export async function exerciseButtons(db, read, submit) {
     assert.equal(calls.length,2)
     await page.locator('button[title="Open chat"]').first().click()
     const box = page.getByLabel('Message',{exact:true})
-    await box.fill('Test response loss')
+    await box.fill(message)
     const send = button(page,'Send message')
     await send.evaluate(el=>{for(let i=0;i<20;i++) el.click()})
     await page.waitForFunction(()=>!document.querySelector('button[aria-label="Send message"]').disabled)
@@ -70,10 +76,10 @@ export async function exerciseButtons(db, read, submit) {
     await page.waitForFunction(()=>document.querySelector('textarea[aria-label="Message"]').value==='')
     assert.equal(calls.length,4)
     assert.deepEqual(calls[2],calls[3])
-    const {rows} = await db.query(`select count(*)::int n from public."Comments" where "Message"='Test response loss'`)
+    const {rows} = await db.query(`select count(*)::int n from public."Comments" where "Message"=$1`,[message])
     assert.equal(rows[0].n,1)
     assert.deepEqual(faults,[])
-    console.log('Chrome: 20 login clicks, 40 rapid task clicks, 20 chat clicks and retry after lost response passed.')
+    console.log(platform, '20 login clicks, 40 rapid task clicks, 20 chat clicks and retry after lost response passed.')
   } finally {
     release()
     await browser.close()

@@ -2,6 +2,7 @@ package ph.gov.philfida.taskflow;
 
 import android.app.DownloadManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
@@ -39,6 +40,20 @@ final class UpdateDownload {
     // Called on the plugin worker. Reopening Settings or double tapping must
     // reattach to the original job, including after the process was restarted.
     JSObject check(boolean start) throws Exception {
+        synchronized (UpdateDownload.class) { return checkLocked(start); }
+    }
+
+    Intent installer() throws Exception {
+        synchronized (UpdateDownload.class) {
+            if (!"complete".equals(checkLocked(false).getString("state"))) throw new IOException("Unverified APK");
+            Uri uri = manager.getUriForDownloadedFile(jobs.getLong(key,-1));
+            if (uri == null || !"content".equals(uri.getScheme())) throw new IOException("Missing APK");
+            return new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }
+    }
+
+    private JSObject checkLocked(boolean start) throws Exception {
         long id = jobs.getLong(key, -1);
         if (id != -1) {
             JSObject state = inspect(id);
@@ -49,7 +64,7 @@ final class UpdateDownload {
         DownloadManager.Request request = new DownloadManager.Request(source)
             .setTitle(filename)
             .setMimeType("application/vnd.android.package-archive")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
         // On older Android versions use the system-managed Downloads collection
         // instead of asking for broad storage access.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

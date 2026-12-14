@@ -115,12 +115,55 @@ public class TaskFlowDevice extends Plugin {
         } else call.resolve(result);
     }
 
+    @PluginMethod public void clearStaffNotices(PluginCall call) {
+        try {
+            UpdateCheckJob.clearStaffNotices(getContext());
+            call.resolve();
+        } catch (RuntimeException e) { call.reject("Cannot clear staff alerts"); }
+    }
+
+    @PluginMethod public void takeUpdateTap(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("code", ((MainActivity)getActivity()).takeUpdateTap());
+        call.resolve(result);
+    }
+
+    @PluginMethod public void updateNotice(PluginCall call) {
+        try {
+            JSObject result = new JSObject();
+            result.put("enabled", UpdateCheckJob.announce(getContext(), call.getInt("version_code",0)));
+            call.resolve(result);
+        } catch (Exception e) { call.reject("Could not show update notification"); }
+    }
+
+    @PluginMethod public void installUpdate(PluginCall call) {
+        try {
+            Context context = getContext();
+            UpdateDownload update = new UpdateDownload(context,context.getString(R.string.update_host),
+                call.getInt("version_code",0),call.getData().optLong("bytes",0),call.getString("sha256"));
+            Intent install = update.installer();
+            if (Build.VERSION.SDK_INT >= 26 && !context.getPackageManager().canRequestPackageInstalls()) {
+                getActivity().startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + context.getPackageName())));
+                JSObject result = new JSObject();
+                result.put("permission",true);
+                call.resolve(result);
+                return;
+            }
+            getActivity().startActivity(install);
+            call.resolve();
+        } catch (Exception e) { call.reject("Could not open the verified installer"); }
+    }
+
     @PluginMethod public void updateDownload(PluginCall call) {
         try {
             Context context = getContext();
             UpdateDownload update = new UpdateDownload(context, context.getString(R.string.update_host),
                 call.getInt("version_code", 0), call.getData().optLong("bytes", 0), call.getString("sha256"));
-            call.resolve(update.check(call.getBoolean("start", false)));
+            boolean start = call.getBoolean("start", false);
+            JSObject result = update.check(start);
+            if (start) UpdateCheckJob.downloading(context);
+            call.resolve(result);
         } catch (Exception e) {
             call.reject("Cannot access Android downloads");
         }

@@ -1,11 +1,11 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
-import { staging, production } from '../scripts/targets.mjs'
+import { staging, production, website } from '../scripts/targets.mjs'
 
 export const releaseCheck = process.argv.includes('--release-offline')
 export const web = releaseCheck ? 'dist' : '.cache/enroll-web'
-export const apk = releaseCheck ? '.cache/check-1.9.2/assets/public' : '.cache/check-1.5/assets/public'
+export const apk = releaseCheck ? '.cache/check-1.9.3/assets/public' : '.cache/check-1.5/assets/public'
 export const previous = '.cache/check-1.4/assets/public'
 export const base = 'http://127.0.0.1:4176'
 export const button = (p,label)=>p.getByRole('button',{ name:label,exact:true })
@@ -30,6 +30,7 @@ export async function openBuild(browser, root, faults, mockApi) {
   await p.route('**/*',async route=>{
     const url = new URL(route.request().url())
     if(url.origin===project) return mockApi ? mockApi(route,url) : route.continue()
+    if([website,base].includes(url.origin) && url.pathname==='/api/android-release') return route.fulfill({json:{release:null}})
     if(url.origin!==base) return route.abort()
     const file = resolve(root,'.'+url.pathname)
     if(!file.startsWith(resolve(root)+'/') || !existsSync(file)) return route.fulfill({contentType:'text/html', body:html})
@@ -37,7 +38,7 @@ export async function openBuild(browser, root, faults, mockApi) {
   })
   if(mobile) await p.addInitScript(()=>{
     window.androidBridge = {}
-    const plugins = {TaskFlowDevice:['get','set','remove','widget','updateDownload','openDownloads'], App:['getLaunchUrl','getInfo'], Browser:['open'], PushNotifications:['removeAllDeliveredNotifications','unregister']}
+    const plugins = {TaskFlowDevice:['get','set','remove','widget','updateDownload','openDownloads','installUpdate','takeUpdateTap','updateNotice','notificationSettings','clearStaffNotices'], App:['getLaunchUrl','getInfo'], Browser:['open'], PushNotifications:['checkPermissions','requestPermissions','removeAllDeliveredNotifications','unregister']}
     window.Capacitor = {
       PluginHeaders:Object.entries(plugins).map(([name,methods])=>({name,methods:[
         {name:'addListener'},...methods.map(method=>({name:method,rtype:'promise'}))]})),
@@ -47,9 +48,14 @@ export async function openBuild(browser, root, faults, mockApi) {
       },
       nativePromise:async (plugin,fn,options)=>{
         if(plugin==='Browser') window.openedLogin = options.url
-        if(plugin==='App' && fn==='getInfo')return {version:'1.9.2',build:'12'}
+        if(plugin==='App' && fn==='getInfo')return {version:'1.9.3',build:'13'}
         if(plugin==='App' && fn==='getLaunchUrl')return {url:sessionStorage.getItem('qaLaunchUrl')}
+        if(plugin==='PushNotifications' && fn==='checkPermissions') return {receive:'prompt'}
+        if(plugin==='PushNotifications' && fn==='requestPermissions') {window.qaPermission=true;return {receive:'granted'}}
         if(plugin==='TaskFlowDevice') {
+          if(fn==='updateNotice'){window.qaNotice=options.version_code;return {enabled:!!window.qaPermission}}
+          if(fn==='takeUpdateTap'){const code=window.qaTap||0;window.qaTap=0;return {code}}
+          if(fn==='installUpdate'){window.qaInstall=options;return {permission:!window.qaInstallAllowed}}
           if(fn==='updateDownload')return window.qaUpdate?.(options) ?? {state:'idle'}
           if(fn==='openDownloads'){window.qaOpenedDownloads=true;return {}}
           if(fn==='widget') {

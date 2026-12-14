@@ -1,21 +1,38 @@
 import { homeWidget } from '../lib/widget'
 import { QRCodeSVG } from 'qrcode.react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { App } from '@capacitor/app'
-import { android, Device, pilot, openFile, pushConfigured, site } from '../lib/platform'
+import { PushNotifications as Push } from '@capacitor/push-notifications'
+import { android, Device, pilot, pushConfigured, site } from '../lib/platform'
 import { alertChoices, enableAlerts, testAlert, clearAndroid } from '../lib/android'
 import { staffAction } from '../lib/api'
 
 async function releaseInfo(download = false) {
   if (pilot) return { release: null }
-  const response = await fetch(site + '/api/android-release', {
-    method: 'POST', redirect: 'error',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ download }),
-  })
-  if (!response.ok) throw Error('Download unavailable')
-  return response.json()
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 15000)
+  try {
+    const response = await fetch(site + '/api/android-release', {
+      method: 'POST', redirect: 'error', signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ download }),
+    })
+    if (!response.ok) throw Error('Download unavailable')
+    const info = await response.json()
+    const r = info.release
+    if (r !== null && (!Number.isSafeInteger(r?.version_code) || r.version_code < 1 ||
+        !Number.isSafeInteger(r.bytes) || r.bytes < 1 || !/^[a-f0-9]{64}$/.test(r.sha256) ||
+        typeof r.version_name !== 'string')) throw Error('Invalid release')
+    return info
+  } finally { clearTimeout(timeout) }
+}
+
+let checking
+function checkRelease() {
+  if (!checking) checking = Promise.all([releaseInfo(), android ? App.getInfo() : null])
+    .finally(() => { checking = null })
+  return checking
 }
 
 function DownloadCode() {
@@ -26,16 +43,63 @@ function DownloadCode() {
   </figure>
 }
 
-function AndroidUpdate({ release }) {
+// A workspace prompt and Settings can be visible together. Share the transfer
+// until the verified file has been handed to the browser's download UI.
+let webTransfer
+async function saveApk(release) {
+  const info = await releaseInfo(true)
+  const path = '/android/download?version=' + release.version_code
+  if (info.url !== window.location.origin + path || info.release?.sha256 !== release.sha256 ||
+      info.release.version_code !== release.version_code || info.release.bytes !== release.bytes) throw Error()
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 180000)
+  try {
+    const response = await fetch(path, { redirect: 'error', signal: controller.signal })
+    if (!response.ok) throw Error()
+    const bytes = await response.arrayBuffer()
+    if (bytes.byteLength !== release.bytes) throw Error()
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+    if (Array.from(hash, b => b.toString(16).padStart(2,'0')).join('') !== release.sha256) throw Error()
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([bytes], {type: 'application/vnd.android.package-archive'}))
+    link.download = 'taskflow-' + release.version_code + '.apk'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+  } finally { clearTimeout(timer) }
+}
+
+function WebDownload({ release, compact = false }) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function download() {
+    setFailed(false)
+    setBusy(true)
+    try {
+      if (!webTransfer) webTransfer = saveApk(release).finally(() => { webTransfer = null })
+      await webTransfer
+    } catch { setFailed(true) }
+    finally { setBusy(false) }
+  }
+  return <>
+    <button className={compact ? 'font-semibold underline' : 'btn-primary w-full'} onClick={download} disabled={busy}>
+      <i className="bi bi-android2" aria-hidden="true" />
+      {busy ? 'Downloading…' : compact ? 'Download APK' : 'Download Android app'}
+    </button>
+    {failed && <p role="alert">Download unavailable. Refresh and try again.</p>}
+  </>
+}
+
+function AndroidUpdate({ release, autoStart = false }) {
+  const { version_code, bytes: total, sha256 } = release
+  const [installing, setInstalling] = useState(false)
   const [transfer, setTransfer] = useState({ state: 'checking' })
-  const [attempt, setAttempt] = useState(0)
+  const [attempt, setAttempt] = useState(autoStart ? 1 : 0)
   const [hint, setHint] = useState('')
   useEffect(() => {
     let active = true, timer
     async function check(start) {
       try {
-        const { version_code, bytes, sha256 } = release
-        const status = await Device.updateDownload({ version_code, bytes, sha256, start })
+        const status = await Device.updateDownload({ version_code, bytes: total, sha256, start })
         if (!active) return
         setTransfer(status)
         if (status.state === 'running' || status.state === 'waiting') {
@@ -47,12 +111,26 @@ function AndroidUpdate({ release }) {
     }
     check(attempt > 0)
     return () => { active = false; clearTimeout(timer) }
-  }, [attempt, release])
+  }, [attempt, version_code, total, sha256])
+
+  async function install() {
+    setInstalling(true)
+    setHint('')
+    try {
+      const result = await Device.installUpdate({ version_code, bytes: total, sha256 })
+      if (result?.permission) setHint('Allow installs from TaskFlow in Android settings, then return and tap Install update again.')
+    } catch {
+      setHint('Could not open the installer. Reopen Settings to check the download again.')
+    } finally { setInstalling(false) }
+  }
 
   const { state, bytes } = transfer
   if (state === 'complete') return <>
-    <p role="status">Saved to Downloads. Open the TaskFlow APK and tap Update.</p>
-    <button className="btn-primary w-full" onClick={() => Device.openDownloads()
+    <p role="status">Saved to Downloads. File verified. Confirm Update in the Android installer.</p>
+    <button className="btn-primary w-full" onClick={install} disabled={installing}>
+      {installing ? 'Verifying…' : 'Install update'}
+    </button>
+    <button className="underline" onClick={() => Device.openDownloads()
       .catch(() => setHint('Open the Files app and select Downloads.'))}>Open Downloads</button>
     {hint && <p role="alert">{hint}</p>}
   </>
@@ -62,7 +140,7 @@ function AndroidUpdate({ release }) {
     {pending && <>
       <progress className="w-full" aria-label="TaskFlow download" max="100" value={percent} />
       <p role="status">{state === 'waiting' ? 'Paused. Android will retry automatically.' :
-        'Downloading TaskFlow… ' + percent + '%'} You can close Settings and return to check progress.</p>
+        'Downloading TaskFlow… ' + percent + '%'} You can check progress in Settings.</p>
     </>}
     {state === 'failed' && <p role="alert">The update could not be downloaded or verified. Check your connection and free space, then retry.</p>}
     {!pending && <button className="btn-primary w-full" disabled={state === 'checking'} onClick={() => {
@@ -72,22 +150,110 @@ function AndroidUpdate({ release }) {
       <i className="bi bi-android2" aria-hidden="true" />
       {state === 'checking' ? 'Checking Downloads…' : state === 'failed' ? 'Retry download' : 'Update TaskFlow'}
     </button>}
-    {(pending || state === 'failed') && <button className="underline" onClick={() =>
-      openFile(site + '/android').catch(() => setHint('Open ' + site + '/android in your browser.'))}>
-      Download in browser
-    </button>}
-    {hint && <p role="alert">{hint}</p>}
   </>
+}
+
+function UpdateDialog({ release, autoStart, dismiss }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const dialog = ref.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return <dialog ref={ref} aria-labelledby="update-title"
+    className="m-auto w-[min(90vw,24rem)] rounded-2xl p-5 shadow-xl backdrop:bg-slate-950/50"
+    onCancel={dismiss} onKeyDown={e => {
+      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); dismiss() }
+    }}>
+    <div className="space-y-3 text-sm text-slate-700">
+      <h2 id="update-title" className="font-bold text-base text-green-900">TaskFlow update available</h2>
+      <p>Version {release.version_name} · {(release.bytes / 1048576).toFixed(1)} MB</p>
+      <AndroidUpdate key={String(autoStart)} release={release} autoStart={autoStart} />
+      <button className="w-full font-semibold py-2" onClick={dismiss}>Later</button>
+    </div>
+  </dialog>
+}
+
+const dismissal = 'taskflow-update-dismissed'
+function dismissed(code) {
+  try {
+    const last = JSON.parse(localStorage.getItem(dismissal))
+    return last?.code === code && (!android || Date.now() < last.until)
+  } catch { return false }
+}
+
+// The only automatic start comes from Android's explicit Update action, bound
+// to the build the user chose. Launch, resume and a plain notification tap just review.
+export function UpdateNotice() {
+  const [notice, setNotice] = useState(null)
+  useEffect(() => {
+    if (pilot) return
+    let active = true, running = false, queuedTap = false, lastCheck = 0
+    async function check(event) {
+      if (running) {
+        if (event?.type === 'taskflow-update') queuedTap = true
+        return
+      }
+      running = true
+      try {
+        const [{ release }, app] = await checkRelease()
+        if (!active) return
+        const installed = android ? Number(app.build) : 0
+        if (android && (!Number.isSafeInteger(installed) || installed <= 0)) return
+        lastCheck = Date.now()
+        const code = release?.version_code || 0
+        const tap = android ? await Device.takeUpdateTap().catch(() => null) : null
+        if (android) Device.updateNotice({ version_code: code }).catch(() => {})
+        if (!active) return
+        setNotice(current => {
+          if (code <= installed) return null
+          if (tap?.code === code) return { release, autoStart: true }
+          if (current?.release.version_code === code) return current
+          return tap?.code || !dismissed(code) ? { release, autoStart: false } : null
+        })
+      } catch { /* Offline checks must never block sign-in or staff work. */ }
+      finally {
+        running = false
+        if (active && queuedTap) { queuedTap = false; check() }
+      }
+    }
+    const visible = () => { if (!document.hidden && Date.now() - lastCheck > 60000) check() }
+    check()
+    const timer = setInterval(visible, 30 * 60 * 1000)
+    window.addEventListener('taskflow-update', check)
+    window.addEventListener('taskflow-resume', check)
+    window.addEventListener('online', check)
+    document.addEventListener('visibilitychange', visible)
+    return () => {
+      active = false
+      clearInterval(timer)
+      window.removeEventListener('taskflow-update', check)
+      window.removeEventListener('taskflow-resume', check)
+      window.removeEventListener('online', check)
+      document.removeEventListener('visibilitychange', visible)
+    }
+  }, [])
+  if (!notice) return null
+  const code = notice.release.version_code
+  function dismiss() {
+    try { localStorage.setItem(dismissal, JSON.stringify({ code, until: Date.now() + 86400000 })) } catch { /* storage disabled */ }
+    setNotice(null)
+  }
+  if (android) return <UpdateDialog key={code} {...notice} dismiss={dismiss} />
+  return <aside role="status" className="flex flex-wrap gap-3 items-center p-3 rounded-xl bg-green-50 text-green-950 text-sm">
+    <span>TaskFlow for Android {notice.release.version_name} is available.</span>
+    <WebDownload release={notice.release} compact />
+    <button className="ml-auto underline" onClick={dismiss}>Dismiss</button>
+  </aside>
 }
 
 export function Release({ page = false }) {
   const [release, setRelease] = useState()
   const [build, setBuild] = useState(0)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
   useEffect(() => {
     let active = true
-    Promise.all([releaseInfo(), android ? App.getInfo() : null])
+    checkRelease()
       .then(([info, app]) => {
         if (!active) return
         setBuild(Number(app?.build || 0))
@@ -96,16 +262,6 @@ export function Release({ page = false }) {
       .catch(() => { if (active) setError('Could not check Android releases.') })
     return () => { active = false }
   }, [])
-  async function download() {
-    setError('')
-    setBusy(true)
-    try {
-      const info = await releaseInfo(true)
-      if (!info.url || info.release?.sha256 !== release.sha256) throw Error()
-      window.location.assign(info.url)
-    } catch { setError('Download unavailable. Refresh and try again.') }
-    finally { setBusy(false) }
-  }
   const available = release && build < release.version_code
   return <div className={page ? 'apk-options' : 'mt-3 text-xs text-slate-600'}>
     <div className="min-w-0 space-y-2">
@@ -119,11 +275,7 @@ export function Release({ page = false }) {
       {release && !available && <p>TaskFlow is up to date.</p>}
       {available && <>
         {android && build < release.minimum_code && <p className="font-semibold text-amber-800">This version is no longer supported. Please update TaskFlow.</p>}
-        {android ? <AndroidUpdate release={release} /> :
-          <button className="btn-primary w-full" onClick={download} disabled={busy}>
-            <i className="bi bi-android2" aria-hidden="true" />
-            {busy ? 'Preparing download…' : 'Download Android app'}
-          </button>}
+        {android ? <AndroidUpdate release={release} /> : <WebDownload release={release} />}
         <p>Version {release.version_name} · {(release.bytes / 1048576).toFixed(1)} MB · APK</p>
         <details><summary className="cursor-pointer">Verify SHA-256</summary><code className="break-all">{release.sha256}</code></details>
         {!android && !page && <>
@@ -175,21 +327,36 @@ export function AndroidAlerts() {
     catch { setMessage('Could not update alerts. Check your connection and try again.') }
     finally { setSettings(alertChoices()); setBusy(false) }
   }
-  return <section data-tour="android-alerts" className="mt-3 rounded-xl border border-slate-200 p-3.5 text-xs text-slate-600 space-y-3">
-    <h3 className="font-semibold text-sm text-slate-800">Android alerts</h3>
-    {pushConfigured && <>
-      <p>{pilot ? 'Staging sends task and chat alerts while you’re signed in. Your inbox works without notification permission.' : 'Get discreet alerts while signed in, even with your screen locked. Your inbox works without notification permission.'}</p>
-      {['tasks','chats'].map(key => <label key={key} className="flex items-center justify-between font-semibold min-h-10">
-        {key === 'tasks' ? 'Tasks' : 'Chat'}
-        <input type="checkbox" className="w-5 h-5" disabled={busy} checked={!!settings[key]}
-          onChange={e => run(() => enableAlerts({ ...settings, [key]: e.target.checked }, true))} />
-      </label>)}
-      {(settings.tasks || settings.chats) && <button disabled={busy} className="btn-primary w-full" onClick={() => run(async () => {
-        await testAlert()
-        return pilot ? 'Test queued in staging. Lock the screen to check delivery.' : 'Test queued. Lock the screen to check delivery.'
-      })}>Send a test alert</button>}
+  return <section className="mt-3 rounded-xl border border-slate-200 p-3.5 text-xs text-slate-600 space-y-3">
+    <div data-tour="android-alerts" className="space-y-3">
+      <h3 className="font-semibold text-sm text-slate-800">Android alerts</h3>
+      {pushConfigured && <>
+        <p>{pilot ? 'Staging sends task and chat alerts while you’re signed in. Your inbox works without notification permission.' : 'Get discreet alerts while signed in, even with your screen locked. Your inbox works without notification permission.'}</p>
+        {['tasks','chats'].map(key => <label key={key} className="flex items-center justify-between font-semibold min-h-10">
+          {key === 'tasks' ? 'Tasks' : 'Chat'}
+          <input type="checkbox" className="w-5 h-5" disabled={busy} checked={!!settings[key]}
+            onChange={e => run(() => enableAlerts({ ...settings, [key]: e.target.checked }, true))} />
+        </label>)}
+        {(settings.tasks || settings.chats) && <button disabled={busy} className="btn-primary w-full" onClick={() => run(async () => {
+          await testAlert()
+          return pilot ? 'Test queued in staging. Lock the screen to check delivery.' : 'Test queued. Lock the screen to check delivery.'
+        })}>Send a test alert</button>}
+      </>}
+      {android && !pushConfigured && <p>Push is unavailable in this build. You can still use the inbox.</p>}
+    </div>
+    {android && !pilot && <>
+      <p>TaskFlow checks for new versions in the background. Allow phone notifications to get an update alert even when signed out.</p>
+      <button disabled={busy} className="font-semibold text-green-800" onClick={() => run(async () => {
+        const { receive } = await Push.checkPermissions()
+        if (receive === 'granted' || receive === 'denied') {
+          await Device.notificationSettings()
+          return 'Manage the App updates channel in Android notification settings.'
+        }
+        if ((await Push.requestPermissions()).receive !== 'granted') return 'You can still check for updates here.'
+        window.dispatchEvent(new Event('taskflow-resume'))
+        return 'Phone notifications are allowed for updates.'
+      })}>App update alerts</button>
     </>}
-    {android && !pushConfigured && <p>Push is unavailable in this build. You can still use the inbox.</p>}
     <button className="font-semibold text-green-800" disabled={busy} onClick={() => run(async () => {
       if (!window.confirm('Sign out other sessions and disable all Android alerts for this account?')) return
       await staffAction('revoke-all')
