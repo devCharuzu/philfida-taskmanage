@@ -5,7 +5,7 @@ The Android project bundles this React app from `dist`. The debug ID is
 `ph.gov.philfida.taskflow`. Each has its own registration in PhilFIDA TaskFlow.
 The web dashboard and Android app use the same Supabase project within each environment.
 
-## Production 1.9.1 · build 11
+## Production 1.9.2 · build 12
 
 Open [Get TaskFlow for Android](https://caraga-tms.vercel.app/android) in the
 phone browser or scan the QR code on the page. Download the APK without signing
@@ -29,11 +29,19 @@ Tap **Suggest** on Android or **Suggestions** on the web. Choose **Suggestion** 
 
 Administrators use **Inbox** on Android or **Suggestion inbox** on the web to open reports, view screenshots and choose **Open**, **In review** or **Resolved**. The badge counts open reports in the administrator’s region. Run `node qa/suggestions.mjs --release-offline` to check all roles on both built clients.
 
+Expand your own suggestion or bug report, choose **Delete report**, then **Delete permanently**. This removes it and its screenshots from both your reports and the regional inbox. Choose **Cancel** to keep it.
+
+### Task notifications and Wellness Leave
+
+Tap a task notification to go to its highlighted assignment in **My tasks** or **Monitor**. Use **See more** to read longer instructions, **Back to notifications** to return to the inbox or **×** to collapse the assignment. Chat alerts open the conversation. The bell shows five entries at a time. Tap **See more** to reveal the next five.
+
+Choose **Wellness Leave** in **My profile → Schedule Leave**, **Edit availability**, or **Calendar → Add New → Leave**. Run `node qa/task-notifications.mjs --release-offline` to check navigation and leave options in both clients.
+
 ### Regional access and profile photos
 
 All five roles can use **My profile → Add photo**. Select a JPG, PNG or WebP up to 10 MB, check the square preview, then choose **Save photo**. The app stores a resized portrait. Use **Change photo** or **Remove** to replace or remove it.
 
-For the regional Administrator, install 1.9.1 and follow [first sign-in](../supabase/operations/REGIONAL-ACCESS.md). Select **Show passwords** during activation or recovery to reveal both entries. Existing staff can update in place. Run `node qa/administrator.mjs --release-offline` with both built clients to check the editor and upload limits against synthetic accounts.
+For the regional Administrator, install 1.9.2 and follow [first sign-in](../supabase/operations/REGIONAL-ACCESS.md). Select **Show passwords** during activation or recovery to reveal both entries. Existing staff can update in place. Run `node qa/administrator.mjs --release-offline` with both built clients to check the editor and upload limits against synthetic accounts.
 
 ### Home screen widget
 
@@ -72,7 +80,7 @@ the original signing identity. Store the production Firebase client file at
 `android/app/google-services.json`.
 
 After building both clients, extract `assets/public/*` from the signed APK to
-`.cache/check-1.9.1/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
+`.cache/check-1.9.2/`. Run `node qa/oauth.mjs --release-offline` to simulate web,
 cold and warm Google returns. Verify sign-in and locked-screen notifications
 on an approved phone before treating delivery timing as measured.
 

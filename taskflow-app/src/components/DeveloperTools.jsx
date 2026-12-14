@@ -24,7 +24,7 @@ export default function DeveloperTools({ region }) {
       window.dispatchEvent(new Event('taskflow-sync'))
       const info = await staffAction('diagnostics')
       const client = android ? await App.getInfo() : null
-      setData({ ...info, build: client ? 'Android ' + client.version + ' (' + client.build + ')' : 'Web 1.9.1 · ' + (import.meta.env.VITE_WEB_REVISION || 'production') })
+      setData({ ...info, build: client ? 'Android ' + client.version + ' (' + client.build + ')' : 'Web 1.9.2 · ' + (import.meta.env.VITE_WEB_REVISION || 'production') })
     } catch (error) {
       if (!alert) setData(null)
       setNote(alert ? 'Check your alert settings and wait 30 seconds between tests.' : 'Unable to reach the regional service.')

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../store/useStore'
 import { getMyAnnouncements, setAnnouncementState } from '../lib/api'
+import { openingNotification } from '../lib/alertRoute'
 
 // Keep each notice in the queue once per login. The server stores dismissal.
 const OVERVIEW_CHARS = 320
@@ -20,7 +21,7 @@ export default function AnnouncementPopup({ onOpenAnnouncements }) {
     let active = true
     let fetching = false
     const refresh = async () => {
-      if (document.hidden || fetching) return
+      if (document.hidden || fetching || openingNotification()) return
       fetching = true
       try {
         const list = await getMyAnnouncements(session.ID)

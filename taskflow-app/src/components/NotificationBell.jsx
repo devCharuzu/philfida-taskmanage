@@ -11,6 +11,7 @@ export default function NotificationBell() {
   const [busy,      setBusy]      = useState(false)
   const [filter,    setFilter]    = useState('all') // all, unread, task, chat
   const [search,    setSearch]    = useState('')
+  const [limit, setLimit] = useState(5)
 
   const btnRef    = useRef()
   const portalRef = useRef()
@@ -152,6 +153,10 @@ export default function NotificationBell() {
     return () => window.removeEventListener('open-inbox', show)
   }, [])
 
+  useEffect(() => {
+    if (open) portalRef.current?.querySelector('[aria-label="Close notifications"]')?.focus({ preventScroll: true })
+  }, [open])
+
   async function markAllRead() {
     await markNotificationsRead(session.ID)
     const current = useStore.getState().globalData
@@ -207,14 +212,14 @@ export default function NotificationBell() {
           style={{ top: pos.top, left: pos.left, width: Math.min(360, window.innerWidth - 16), maxHeight: `calc(100vh - ${pos.top}px - 16px)` }}>
 
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 flex-shrink-0">
+          <div className="flex flex-wrap items-center justify-between pl-3 pr-1 py-1 border-b border-slate-100 flex-shrink-0">
             <div className="flex items-center gap-2">
               <span className="font-bold text-sm text-slate-900">Notifications</span>
               {unread.length > 0 && (
                 <span className="text-[11px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded-full">{unread.length}</span>
               )}
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               {unread.length > 0 && (
                 <button onClick={handleMarkAllRead} disabled={busy}
                   className="text-xs font-medium text-slate-500 hover:text-green-700 transition-colors disabled:opacity-50">
@@ -227,6 +232,11 @@ export default function NotificationBell() {
                   Clear
                 </button>
               )}
+              <button type="button" aria-label="Close notifications" title="Close notifications"
+                className="grid place-items-center w-10 h-10 rounded-lg text-slate-600 hover:bg-slate-100"
+                onClick={() => { setOpen(false); btnRef.current?.focus() }}>
+                <i className="bi bi-x-lg" aria-hidden="true" />
+              </button>
             </div>
           </div>
 
@@ -236,8 +246,8 @@ export default function NotificationBell() {
               <div className="relative">
                 <i className="bi bi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs" />
                 <input
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
+                  type="search" value={search}
+                  onChange={e => { setSearch(e.target.value); setLimit(5) }}
                   aria-label="Search notifications" placeholder="Search notifications"
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs focus:ring-2 focus:ring-green-500/20 focus:border-green-500 transition-all outline-none"
                 />
@@ -256,7 +266,8 @@ export default function NotificationBell() {
               ].map(({ key, label, count }) => (
                 <button
                   key={key}
-                  onClick={() => setFilter(key)}
+                  onClick={() => { setFilter(key); setLimit(5) }}
+                  aria-pressed={filter === key}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
                     filter === key
                       ? 'bg-green-50 text-green-700'
@@ -278,7 +289,7 @@ export default function NotificationBell() {
                   {notifications.length === 0 ? 'No notifications yet' : 'No matches'}
                 </div>
               )
-              : filteredNotifications.map(n => (
+              : filteredNotifications.slice(0, limit).map(n => (
                 <button type="button"
                   key={n.ID}
                   onClick={() => handleNotificationClick(n)}
@@ -291,7 +302,7 @@ export default function NotificationBell() {
                   <div className="flex items-start gap-2.5">
                     <span className={`mt-2 w-1.5 h-1.5 rounded-full flex-shrink-0 ${getNotificationDot(n.Type)}`} aria-hidden="true" />
                     <div className="flex-1 min-w-0">
-                      <p className={`leading-snug ${n.IsRead === 'FALSE' ? 'font-medium text-slate-800' : 'font-normal text-slate-600'}`}>
+                      <p className={`leading-snug break-words ${n.IsRead === 'FALSE' ? 'font-medium text-slate-800' : 'font-normal text-slate-600'}`}>
                         {stripEmoji(n.Message)}
                       </p>
                       <p className="text-slate-400 text-[11px] mt-1">{formatDate(n.CreatedAt)}</p>
@@ -300,6 +311,10 @@ export default function NotificationBell() {
                 </button>
               ))
             }
+            {filteredNotifications.length > limit && <button type="button" onClick={() => setLimit(n => n + 5)}
+              className="flex items-center justify-center w-full gap-2 min-h-11 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">
+              See more <i className="bi bi-chevron-down" aria-hidden="true" />
+            </button>}
           </div>
         </div>,
         document.body

@@ -2,6 +2,7 @@ import DialogSurface from './DialogSurface'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../store/useStore'
+import { openingNotification } from '../lib/alertRoute'
 import {
   formatPresenceScheduleRange,
   getManilaDateTimeString,
@@ -36,8 +37,8 @@ export default function UpcomingAvailabilityPanel({ schedules = [] }) {
     if (initializedFor.current !== userId) {
       initializedFor.current = userId
       setDontShow(hidden)
-      setOpen(!hidden && !localStorage.getItem('taskflow_pending_alert'))
-    } else if (!hidden && [...ids].some(id => !previousIds.current.has(id))) {
+      setOpen(!hidden && !openingNotification())
+    } else if (!hidden && !openingNotification() && !useStore.getState().pendingTask && [...ids].some(id => !previousIds.current.has(id))) {
       setOpen(true)
     }
     previousIds.current = ids
@@ -45,7 +46,7 @@ export default function UpcomingAvailabilityPanel({ schedules = [] }) {
 
   useEffect(() => {
     const openManually = () => setOpen(true)
-    const closeOnTap = () => { if (localStorage.getItem('taskflow_pending_alert')) setOpen(false) }
+    const closeOnTap = () => { if (openingNotification()) setOpen(false) }
     window.addEventListener('taskflow-route', closeOnTap)
     window.addEventListener('open-availability-schedules', openManually)
     return () => {

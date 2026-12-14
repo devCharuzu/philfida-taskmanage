@@ -1,11 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { inboxRoute } from '../src/lib/alertRoute.js'
+import { inboxRoute, taskDestination } from '../src/lib/alertRoute.js'
 
 const session = { ID: 'emp', Role: 'Employee', Region: 'XIII', Unit: 'A' }
 const task = { TaskID: 'right', EmployeeID: session.ID, Region: session.Region, Archived: 'FALSE' }
 const data = { tasks: [{ ...task, TaskID: 'other' }, task], users: [session] }
 const note = { UserID: session.ID, TaskID: task.TaskID, Type: 'task', ID: 123 }
+
+test('task notifications select the exact assignment, tab and unit dispatch source', () => {
+  for (const Role of ['Employee', 'Unit Head', 'Director', 'Administrator', 'Records']) {
+    const tab = ['Employee', 'Unit Head'].includes(Role) ? 'my-tasks' : 'monitor'
+    assert.deepEqual(taskDestination(task, {...session, Role}, data), { taskId:'right', tab })
+  }
+  const head = {...session, ID:'head', Role:'Unit Head'}
+  const users = [session, head, {ID:'d',Role:'Director'}, {ID:'r',Role:'Records'}]
+  for (const [ActorID, source] of [['d','director'], ['r','records'], ['head','mine'], ['legacy','other']]) {
+    const history = [{TaskID:task.TaskID, Action:'Dispatched', ActorID}]
+    assert.deepEqual(taskDestination(task,head,{users,history}), {taskId:'right',tab:'monitor',source})
+  }
+})
 
 test('read and unread alerts open the referenced assignment or its chat', () => {
   for (const Type of ['task', 'chat']) {

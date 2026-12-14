@@ -1,9 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deadlineInput, taskDeadline, activeSchedule, calendarDelta, overlaps } from '../src/lib/calendar.js'
+import { LEAVE_TYPES, toCalendarReminder } from '../src/lib/availability.js'
 
 const leave = { id:'a', type:'leave', date:'2030-04-03', time:'08:00', returnDate:'2030-04-05', timeEnd:'16:00', shared:true }
 const personal = { id:'b', type:'normal', title:'Private', date:leave.date, time:'11:00' }
+
+test('Wellness Leave survives scheduling, calendar sync and editing', () => {
+  const leaveType = 'Wellness Leave'
+  assert.ok(LEAVE_TYPES.includes(leaveType))
+  const [schedule] = calendarDelta([], [{...leave, leaveType, leaveReason:'Rest'}]).schedules
+  assert.equal(schedule.LeaveType, leaveType)
+  const reminder = toCalendarReminder(schedule)
+  assert.equal(reminder.title, 'On Leave: Wellness Leave — Rest')
+  assert.equal(calendarDelta([reminder], [{...reminder, timeEnd:'17:00'}]).schedules[0].LeaveType, leaveType)
+})
 
 test('calendar synchronization changes only edited entries, including type changes', () => {
   const unchanged = calendarDelta([leave,personal], [leave,personal])

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { Avatar } from './ProfilePhoto'
 import Suggestions from './Suggestions'
@@ -27,7 +27,7 @@ const navigation = {
   Records: ['monitor', 'calendar', 'announcements', 'archive', 'suggestions'],
 }
 
-export default function Workspace({ tab, setTab, setDrawerOpen, badges = {}, children }) {
+export default function Workspace({ tab, setTab, setMonitorFilter, setDrawerOpen, badges = {}, children }) {
   const session = useStore(s => s.session)
   const touring = useStore(s => s.tourActive)
   const schedules = useStore(s => s.globalData.availabilitySchedules)
@@ -36,6 +36,13 @@ export default function Workspace({ tab, setTab, setDrawerOpen, badges = {}, chi
   const role = session?.Role
   const links = navigation[role] || navigation.Employee
   const [openReports, setOpenReports] = useState(0)
+  const pendingTask = useStore(s => s.pendingTask)
+  useLayoutEffect(() => {
+    if (!pendingTask) return
+    if (pendingTask.source) setMonitorFilter(pendingTask.source)
+    setTab(pendingTask.tab)
+  }, [pendingTask, setMonitorFilter, setTab])
+
   useEffect(() => {
     if (role !== 'Administrator') return
     let active = true

@@ -18,7 +18,11 @@ const supervisor = {...profile,ID:'director',Name:'Sample Director',Role:'Direct
 
 async function run(bundle,Role) {
   const admin = Role === 'Administrator'
-  const staff = {...profile,ID:admin?'R13dev':Role==='Employee'?profile.ID:'staff',Role}
+  const staff = {...profile,ID:admin?'R13dev':Role.toLowerCase().replace(' ', '-'),Role}
+  const ownTitle = Role + ' suggestion to remove'
+  reports.push({kind:'Suggestion',title:ownTitle,subject:'Test removal',author:staff.ID,
+    author_name:staff.Name,id:'own-'+staff.ID,created_at:now,status:'Resolved',attachments:0})
+  let failOnce = Role==='Employee'
   const colleague = Role==='Employee' ? supervisor : profile
   const task = {TaskID:'T1',Title:'QA Task',EmployeeID:profile.ID,EmployeeName:profile.Name,Status:'Assigned',
     Instructions:'From: Sample Director',Archived:'FALSE',Priority:'Normal',Region:staff.Region,CreatedAt:now}
@@ -45,6 +49,13 @@ async function run(bundle,Role) {
         return reply({id})
       }
       if(action==='list')return reply(reports.filter(r=>admin || r.author===staff.ID).map(({screenshots,...rest})=>rest))
+      if(action==='delete'){
+        assert.deepEqual(args,{id:'own-'+staff.ID})
+        assert.equal(row.author,staff.ID)
+        if(failOnce){failOnce=false;return route.fulfill({status:403,json:{message:'Report unavailable.'}})}
+        reports.splice(reports.indexOf(row),1)
+        return reply(true)
+      }
       if(action==='image')return reply(row.screenshots[args.position-1])
       if(action==='status'){assert.ok(admin);row.status=args.status;return reply(true)}
       throw Error(action)
@@ -129,6 +140,7 @@ async function run(bundle,Role) {
     } else {
       assert.equal(await page.getByRole('button',{name:'Send report'}).count(),0)
       await page.getByText('Employee issue',{exact:true}).first().click()
+      assert.equal(await button(page.locator('details[open]'),'Delete report').count(),0)
       if(process.env.QA_SCREENSHOTS)await page.screenshot({path:'.cache/inbox-'+(bundle===web?'web':'apk')+'.png'})
       await page.getByRole('button',{name:'Screenshot 5',exact:true}).click()
       await page.waitForFunction(()=>document.querySelector('img[alt="Attached screenshot"]')?.naturalWidth>0)
@@ -137,6 +149,22 @@ async function run(bundle,Role) {
       await page.locator('details[open]').getByText('In review',{exact:true}).first().waitFor()
       assert.equal(reports.find(r=>r.author==='employee').status,'In review')
     }
+    const own=page.locator('details').filter({hasText:ownTitle})
+    await own.locator('summary').click()
+    await button(own,'Delete report').click()
+    await button(own,'Cancel').click()
+    assert.ok(reports.some(r=>r.title===ownTitle))
+    await button(own,'Delete report').click()
+    await button(own,'Delete permanently').click()
+    if(Role==='Employee'){
+      await own.getByRole('alert').waitFor()
+      assert.ok(reports.some(r=>r.title===ownTitle))
+      await button(own,'Delete permanently').click()
+    }
+    await page.getByText('Report deleted.').waitFor()
+    await page.getByText(Role==='Administrator'?'Employee issue':Role+' issue',{exact:true}).first().waitFor()
+    assert.equal(await own.count(),0)
+    assert.ok(!reports.some(r=>r.title===ownTitle))
     assert.ok(await page.evaluate(()=>{const w=document.querySelector('#workspace');return w.scrollWidth<=w.clientWidth+1}),'report width')
     console.log('PASS',bundle===apk?'Android':'web',Role)
   } catch(e) {

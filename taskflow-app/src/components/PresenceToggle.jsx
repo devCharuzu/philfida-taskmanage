@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, lazy, Suspense} from 'react'
 import { createPortal } from 'react-dom'
 const LocationPicker = lazy(() => import('./LocationPicker'))
 import { updatePresence, uploadFiles, getPresenceSchedules, savePresenceSchedule, cancelPresenceSchedule } from '../lib/api'
-import { createPresenceScheduleId, isPresenceScheduleVisible, toCalendarReminder, toPresenceScheduleRecord } from '../lib/availability'
+import { LEAVE_TYPES, createPresenceScheduleId, isPresenceScheduleVisible, toCalendarReminder, toPresenceScheduleRecord } from '../lib/availability'
 import { checkAndApplyScheduledPresence } from './PersonalCalendarTab'
 
 // ── Exported helper: normalizes stored status string to base key ──
@@ -16,11 +16,6 @@ export function normalizeStatus(raw) {
   if (raw.startsWith('On Leave'))        return 'On Leave'
   return 'Available'
 }
-
-const LEAVE_TYPES = [
-  'Vacation Leave', 'Sick Leave', 'Maternity Leave', 'Paternity Leave',
-  'Special Leave',  'Emergency Leave', 'Study Leave', 'Mandatory Leave', 'Others',
-]
 
 const OPTIONS = [
   {

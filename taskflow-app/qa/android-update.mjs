@@ -8,7 +8,7 @@ import { website, production } from '../scripts/targets.mjs'
 
 assert.ok(releaseCheck)
 const bytes = Buffer.from('APK test data')
-const release = { version_code:12, version_name:'QA', minimum_code:7, bytes:bytes.length,
+const release = { version_code:13, version_name:'QA', minimum_code:7, bytes:bytes.length,
   sha256:createHash('sha256').update(bytes).digest('hex') }
 const user = { ID:'fixture', Name:'QA Example', Role:'Employee', Region:'Region XIII', Status:'Available',
   AccountStatus:'Active', authMethod:'manual' }
@@ -23,7 +23,7 @@ try {
   })
   p.setDefaultTimeout(6000)
   await p.route(website+'/api/android-release',route=>route.fulfill({json:{ release,
-    url:production+'/storage/v1/object/sign/taskflow-releases/taskflow-12.apk?token=fixture' }}))
+    url:production+'/storage/v1/object/sign/taskflow-releases/taskflow-13.apk?token=fixture' }}))
   await p.evaluate(user=>localStorage.setItem('taskflow_tour_'+JSON.stringify([user.ID,user.Role]),'off'),user)
   await p.fill('#login-id',user.ID)
   await p.fill('#login-pass','example-only')

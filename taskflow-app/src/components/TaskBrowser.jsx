@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useStore } from '../store/useStore'
 import TaskList, { statuses, EmptyState } from './TaskList'
 
 // Preserve assignment ownership across name changes. Older dispatch records
@@ -19,6 +20,8 @@ function unitDispatches(tasks, data, session) {
 }
 
 export default function TaskBrowser({ tasks, search, setSearch, units, ...props }) {
+  const pending = useStore(s => s.pendingTask)
+  const [highlight, setHighlight] = useState(null)
   const [status, setStatus] = useState('All')
   const [source, setSource] = useState('all')
   const [unit, setUnit] = useState('')
@@ -52,6 +55,20 @@ export default function TaskBrowser({ tasks, search, setSearch, units, ...props 
   for (const task of results) if (!stages.includes(task.Status)) stages.push(task.Status)
   const label = key => key === 'All' ? 'All' : key === 'Assigned' && personal ? 'New' : statuses[key]?.[1] || key || 'Other'
   const matching = key => key === 'All' ? results : results.filter(task => task.Status === key)
+  // Wait for the right tab and (for unit heads) dispatch source. A notification
+  // can arrive before the workspace mounts, or while filters hide this task.
+  useEffect(() => {
+    if (!pending) {
+      // A later search must not steal keyboard focus when the row reappears.
+      if (highlight && !matching(status).some(t => t.TaskID === highlight.taskId)) setHighlight(null)
+      return
+    }
+    if (!tasks.some(t => t.TaskID === pending.taskId)) return
+    if (!matching(status).some(t => t.TaskID === pending.taskId)) reset()
+    setHighlight(pending)
+    useStore.getState().setPendingTask(null)
+  }, [pending, tasks, highlight, status, query, source, unit])
+  const listProps = { ...props, highlight, onDismissHighlight: () => setHighlight(null) }
   const extras = Number(!!unit) + Number(source !== 'all') + Number(order !== 'newest')
   const filtered = !!(query || unit || source !== 'all' || status !== 'All')
   const empty = filtered ? 'No tasks match your filters.' : personal ? 'Your new tasks will appear here.' : 'No tasks yet.'
@@ -134,12 +151,12 @@ export default function TaskBrowser({ tasks, search, setSearch, units, ...props 
           {stages.map(key =>
             <div className="task-lane" key={key} data-stage={key}>
               <h2><i className={'bi bi-' + (statuses[key]?.[0] || 'circle')} aria-hidden="true" />{label(key)} <span>{matching(key).length}</span></h2>
-              <TaskList {...props} tasks={matching(key)} title={label(key)} lane empty="No tasks here" />
+              <TaskList {...listProps} tasks={matching(key)} title={label(key)} lane empty="No tasks here" />
             </div>
           )}
         </div>
       ) : !matching(status).length ? <EmptyState icon={filtered ? 'search' : 'inbox'}>{empty}</EmptyState>
-        : <TaskList {...props} tasks={matching(status)} />}
+        : <TaskList {...listProps} tasks={matching(status)} />}
     </>
   )
 }

@@ -117,22 +117,28 @@ function Compose({ region, sent }) {
   </form>
 }
 
-function Report({ item, admin, changed }) {
+function Report({ item, admin, own, changed, deleted }) {
   const author = useStore(s => s.globalData.users.find(u => u.ID === item.author))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [preview, setPreview] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
   async function handle(action, input) {
     setBusy(true)
     setError('')
     try {
       const data = await feedback(action, { id:item.id, ...input })
       if (action === 'image') setPreview(imagePrefix + data)
-      else changed(input.status)
-    } catch { setError('Could not complete that request. Try again.') }
-    finally { setBusy(false) }
+      else if (action === 'delete') {
+        if (data !== true) throw Error()
+        deleted()
+      } else changed(input.status)
+    } catch {
+      setError(action === 'delete' ? 'Could not delete this report. Refresh your reports and try again.' : 'Could not complete that request. Try again.')
+    } finally { setBusy(false) }
   }
-  return <details className="bg-white border border-slate-200 p-4 rounded-xl">
+  return <details className="bg-white border border-slate-200 p-4 rounded-xl"
+    onToggle={e => { if (!e.currentTarget.open) setConfirmDelete(false) }}>
     <summary className="cursor-pointer list-none">
       <span className="flex items-center gap-2 text-xs font-semibold">
         <span className={item.kind === 'Bug' ? 'text-red-800' : 'text-emerald-800'}>{item.kind}</span>
@@ -158,11 +164,28 @@ function Report({ item, admin, changed }) {
         {['Open','In review','Resolved'].map(value => <option key={value}>{value}</option>)}
       </select>
     </label>}
+    {own && <div className="mt-3 pt-2 border-t text-sm">
+      {confirmDelete ? <div role="group" aria-label="Confirm deletion" className="pt-1">
+        <p className="font-semibold">Delete this {item.kind === 'Bug' ? 'bug report' : 'suggestion'}?</p>
+        <p className="mt-1 text-slate-600">This permanently removes the report and any screenshots from your reports and the regional inbox.</p>
+        <div className="flex flex-wrap items-center gap-2 mt-3">
+          <button disabled={busy} className="min-h-10 px-3 rounded-lg border font-semibold"
+            onClick={() => { setConfirmDelete(false); setError('') }}>Cancel</button>
+          <button disabled={busy} className="min-h-10 px-3 rounded-lg bg-red-700 text-white font-semibold disabled:opacity-60"
+            onClick={() => handle('delete')}>Delete permanently</button>
+        </div>
+      </div> : <button disabled={busy} className="min-h-10 font-semibold text-red-800 inline-flex items-center gap-2"
+        onClick={() => { setConfirmDelete(true); setError('') }}>
+        <i className="bi bi-trash3" aria-hidden="true" />Delete report
+      </button>}
+    </div>}
     {busy && <p role="status">Working…</p>}
     {error && <p role="alert" className="text-red-800">{error}</p>}
     {preview && <div className="fixed inset-0 z-modal bg-black/85 p-4 flex items-center justify-center">
       <DialogSurface aria-label="Screenshot" className="max-w-full" onDismiss={() => setPreview('')}>
-        <button className="block ml-auto py-3 px-2 text-white" onClick={() => setPreview('')}>Close screenshot</button>
+        <button className="block ml-auto w-11 h-11 text-white text-xl" aria-label="Close screenshot" onClick={() => setPreview('')}>
+          <i className="bi bi-x-lg" aria-hidden="true" />
+        </button>
         <div className="max-h-[78dvh] overflow-auto"><img src={preview} className="max-w-none" alt="Attached screenshot" /></div>
       </DialogSurface>
     </div>}
@@ -176,6 +199,12 @@ export default function Suggestions({ session, onCount }) {
   const [refresh, setRefresh] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  function reload(page = 0, message = '') {
+    setOffset(page)
+    setNotice(message)
+    setRefresh(n => n + 1)
+  }
   useEffect(() => {
     let active = true
     setLoading(true)
@@ -190,23 +219,26 @@ export default function Suggestions({ session, onCount }) {
   return <div className="w-full mx-auto max-w-5xl p-4 md:p-8">
     <h1 className="mb-5">{admin ? 'Suggestion inbox' : 'Suggestions'}</h1>
     <div className={admin ? 'max-w-3xl' : 'grid gap-6 md:grid-cols-2'}>
-      {!admin && <Compose region={session.Region} sent={() => { setOffset(0); setRefresh(n => n+1) }} />}
+      {!admin && <Compose region={session.Region} sent={() => reload()} />}
       <section className="space-y-3 min-w-0">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-semibold text-lg">{admin ? session.Region + ' reports' : 'My reports'}</h2>
           <button className="text-sm text-emerald-800 font-semibold min-h-10" disabled={loading}
-            onClick={() => { setOffset(0); setRefresh(n => n+1) }}><i className="bi bi-arrow-clockwise mr-1" aria-hidden="true" />Refresh</button>
+            onClick={() => reload()}><i className="bi bi-arrow-clockwise mr-1" aria-hidden="true" />Refresh</button>
         </div>
+        {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
         {error ? <p role="alert">{error}</p> : loading ? <p role="status">Loading reports…</p> :
           !items.length ? <p className="bg-white text-slate-600 rounded-xl border p-5 text-sm">
             {offset ? 'No older reports.' : admin ? 'New suggestions and bugs for your region will appear here.' : 'Your sent reports and their status will appear here.'}
-          </p> : items.map(item => <Report key={item.id} item={item} admin={admin} changed={status => {
-            setItems(rows => rows.map(row => row.id === item.id ? {...row,status} : row))
-            onCount(n => Math.max(0,n + Number(status === 'Open') - Number(item.status === 'Open')))
-          }} />)}
+          </p> : items.map(item => <Report key={item.id} item={item} admin={admin} own={item.author === session.ID}
+            deleted={() => reload(items.length === 1 ? Math.max(0,offset-25) : offset, 'Report deleted.')}
+            changed={status => {
+              setItems(rows => rows.map(row => row.id === item.id ? {...row,status} : row))
+              onCount(n => Math.max(0,n + Number(status === 'Open') - Number(item.status === 'Open')))
+            }} />)}
         <div className="flex gap-4 text-emerald-800 font-semibold text-sm">
-          {offset > 0 && <button disabled={loading} onClick={() => setOffset(offset-25)}>Newer reports</button>}
-          {items.length === 25 && <button disabled={loading} onClick={() => setOffset(offset+25)}>Older reports</button>}
+          {offset > 0 && <button disabled={loading} onClick={() => reload(offset-25)}>Newer reports</button>}
+          {items.length === 25 && <button disabled={loading} onClick={() => reload(offset+25)}>Older reports</button>}
         </div>
       </section>
     </div>

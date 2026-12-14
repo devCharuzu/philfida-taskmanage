@@ -1,3 +1,8 @@
+export const LEAVE_TYPES = [
+  'Vacation Leave', 'Sick Leave', 'Wellness Leave', 'Maternity Leave', 'Paternity Leave',
+  'Special Leave', 'Emergency Leave', 'Study Leave', 'Mandatory Leave', 'Others',
+]
+
 export function getManilaDateTimeString(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Manila',

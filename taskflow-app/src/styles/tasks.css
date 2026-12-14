@@ -199,6 +199,13 @@
   background:#eef8f2; box-shadow:inset 4px 0 var(--green);
 }
 .work-item .work-title[aria-expanded=true] strong { color:var(--green); }
+.work-item[data-highlighted] { scroll-margin-top:16px; outline:2px solid var(--green); outline-offset:-2px; }
+.task-lane .work-item[data-highlighted]:first-of-type { scroll-margin-top:60px; }
+.task-origin { display:flex; justify-content:space-between; align-items:center; padding:2px 6px 0 14px; border-bottom:1px solid #c6d9cf; }
+.task-origin button,.task-more { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; font-size:13px; font-weight:600; color:var(--green); }
+.task-origin button:last-child { width:40px; border-radius:9px; font-size:16px; }
+.task-origin button:last-child:hover { background:var(--leaf); }
+.task-origin button:first-child:hover,.task-more:hover { text-decoration:underline; text-underline-offset:3px; }
 .filter-options[aria-expanded=true] { border-color:var(--green); box-shadow:inset 0 0 0 1px var(--green); }
 .dispatch-people label:has(input[type=checkbox]:checked) { border-color:var(--green); box-shadow:inset 3px 0 var(--green); }
 @container board (max-width:410px) {

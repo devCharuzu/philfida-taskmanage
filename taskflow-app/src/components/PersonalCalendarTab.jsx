@@ -2,7 +2,7 @@ import { calendarDelta, overlaps, scheduled } from '../lib/calendar'
 import DialogSurface from './DialogSurface'
 import { useState, useEffect, lazy, Suspense} from 'react'
 import { staffAction, updatePresence, uploadFiles, getSignedFileUrl, buildTravelStatus, getPresenceSchedules } from '../lib/api'
-import { createPresenceScheduleId, getManilaDateTimeString, getPresenceScheduleWindow, toCalendarReminder } from '../lib/availability'
+import { LEAVE_TYPES, createPresenceScheduleId, getManilaDateTimeString, getPresenceScheduleWindow, toCalendarReminder } from '../lib/availability'
 import { useStore } from '../store/useStore'
 
 const MONTH_NAMES = [
@@ -827,14 +827,7 @@ export default function PersonalCalendarTab({ tasks, userId, onViewTask, showTas
                             required
                           >
                             <option value="">Select Leave</option>
-                            <option value="Vacation Leave">Vacation Leave</option>
-                            <option value="Sick Leave">Sick Leave</option>
-                            <option value="Maternity Leave">Maternity Leave</option>
-                            <option value="Paternity Leave">Paternity Leave</option>
-                            <option value="Special Leave">Special Leave</option>
-                            <option value="Emergency Leave">Emergency Leave</option>
-                            <option value="Study Leave">Study Leave</option>
-                            <option value="Others">Others</option>
+                            {LEAVE_TYPES.map(type => <option key={type}>{type}</option>)}
                           </select>
                         </div>
                         <div className="space-y-1">

@@ -9,7 +9,7 @@ import PresenceToggle, { normalizeStatus } from './PresenceToggle'
 import { logout } from '../lib/logout'
 import { openFile } from '../lib/platform'
 import { savePresenceSchedule } from '../lib/api'
-import { toPresenceScheduleRecord } from '../lib/availability'
+import { LEAVE_TYPES, toPresenceScheduleRecord } from '../lib/availability'
 import { checkAndApplyScheduledPresence } from './PersonalCalendarTab'
 import SettingsModal from './SettingsModal'
 const LocationPicker = lazy(() => import('./LocationPicker'))
@@ -901,14 +901,13 @@ export default function UserProfileTab({ presence, setPresence }) {
                 ) : (
                   <>
                     <div className="space-y-1.5">
-                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">Leave Type</label>
-                      <select
+                      <label htmlFor="profile-leave-type" className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">Leave Type</label>
+                      <select id="profile-leave-type"
                         className={`w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold ${borderFocus} outline-none appearance-none`}
                         value={editingFields.leaveType}
                         onChange={e => setEditingFields(prev => ({ ...prev, leaveType: e.target.value }))}
                       >
-                        <option value="Sick Leave">Sick Leave</option>
-                        <option value="Vacation Leave">Vacation Leave</option>
+                        {LEAVE_TYPES.map(type => <option key={type}>{type}</option>)}
                         <option value="Maternity/Paternity Leave">Maternity/Paternity Leave</option>
                         <option value="Special Privilege Leave">Special Privilege Leave</option>
                         <option value="Forced Leave">Forced Leave</option>

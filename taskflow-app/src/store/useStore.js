@@ -20,11 +20,13 @@ export const useStore = create((set) => ({
   bumpNotifyPulse: () => set((state) => ({ notifyPulse: state.notifyPulse + 1 })),
   tourActive: false,
   setTourActive: tourActive => set({tourActive}),
+  pendingTask: null,
+  setPendingTask: pendingTask => set({pendingTask}),
   setSession: (session, signedIn = false) => set(state => ({
     session,
-    ...(state.session?.ID !== session?.ID ? { globalData: emptyGlobalData(), tourActive: offerTour(session, signedIn) } : {}),
+    ...(state.session?.ID !== session?.ID ? { globalData: emptyGlobalData(), pendingTask: null, tourActive: offerTour(session, signedIn) } : {}),
   })),
-  clearSession: (signingOut = false) => set({ session: null, signingOut, tourActive:false, globalData: emptyGlobalData() }),
+  clearSession: (signingOut = false) => set({ session: null, signingOut, tourActive:false, pendingTask: null, globalData: emptyGlobalData() }),
   setGlobalData: (data) => set((state) => ({
     globalData: typeof data === 'function' ? data(state.globalData) : data
   })),

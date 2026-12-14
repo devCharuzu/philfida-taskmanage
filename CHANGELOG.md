@@ -7,6 +7,21 @@ git already does. What it adds is the part git cannot recover: *what a change wa
 for*, *what else it touched* (SQL patches, Vercel env vars, Supabase state), and
 *what has to be undone alongside the code* so a revert actually lands.
 
+## [2026-12-14] TaskFlow 1.9.2 · Task notifications, Wellness Leave and report deletion
+
+[Web workspace](https://caraga-tms.vercel.app/) · [Android update](https://caraga-tms.vercel.app/android) · build 12
+· SHA-256 `f023c32d11e28d3e81e5e30e65d520662f2df2077b0a85df9add25f809bd339c`
+
+**Notifications.** Select a task notification to open the assignment in My tasks or Monitor. TaskFlow selects the matching unit dispatch source, clears filters that hide the assignment, and expands and highlights the exact task. Use **Back to notifications** to reopen the bell or **×** to collapse the task. **See more** reveals longer instructions or five more inbox entries. Chat alerts still open the conversation.
+
+**Leave.** Wellness Leave is available in Calendar, Schedule Leave and Edit availability.
+
+**Reports.** Expand your own suggestion or bug report, choose **Delete report** and confirm. Migration `20261214025248` checks the signed-in author and region. Deletion removes the report from the regional inbox along with its screenshots, regardless of status. Administrators retain their existing review permissions.
+
+**Verification.** 66 Node tests, 25 database compatibility checks and eight SQL suites passed. Synthetic accounts covered all five roles on both bundles, including deletion, cancellation, denied requests, duplicate task titles, hidden assignments, chat and the three leave controls. The signed Android update installed over 1.9.1 and launched on an Android 15 emulator.
+
+**Recovery.** Restore the web deployment at `c2b2dad` and unpublish build 12. Installed clients need a higher signed version. To disable deletion, restore the private feedback function from `20261213224500` with `CREATE OR REPLACE`. Reverting the function cannot recover deleted reports.
+
 ## [2026-12-14] TaskFlow 1.9.1 · Android downloads, regional feedback and profile photos
 
 [Android update](https://caraga-tms.vercel.app/android) · build 11

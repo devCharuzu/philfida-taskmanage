@@ -1,6 +1,6 @@
 import { Avatar, rosterUser } from './ProfilePhoto'
 import { ImagePreview, isImagePath } from './Attachments'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getUnreadCommentCount } from '../lib/api'
 import { normalizeStatus } from './PresenceToggle'
 import UserStatusPopover from './UserStatusPopover'
@@ -52,7 +52,7 @@ export function EmptyState({ children, icon = 'inbox' }) {
   )
 }
 
-export default function TaskList({ tasks, title, lane, empty, expanded = false, session, data, onChat, onEdit, onFile, onArchive, onDelete, selected, onSelect, onStatus, loading, unitMonitor }) {
+export default function TaskList({ tasks, title, lane, empty, highlight, onDismissHighlight, session, data, onChat, onEdit, onFile, onArchive, onDelete, selected, onSelect, onStatus, loading, unitMonitor }) {
   const personal = !!onStatus
   return (
     <section className="task-group" aria-label={title || 'Assignments'}>
@@ -66,7 +66,8 @@ export default function TaskList({ tasks, title, lane, empty, expanded = false, 
             const employee = data.users.find(u => String(u.ID) === String(task.EmployeeID))
             const history = data.history.filter(h => String(h.TaskID) === String(task.TaskID))
             const unread = getUnreadCommentCount(data.comments, task.TaskID, session?.Name || '', session?.ID)
-            return <TaskEntry users={data.users} expanded={expanded} key={task.TaskID} {...{task, employee, history, unread, personal, unitMonitor,
+            return <TaskEntry users={data.users} highlight={highlight?.taskId === task.TaskID ? highlight : null}
+              onDismissHighlight={onDismissHighlight} key={task.TaskID} {...{task, employee, history, unread, personal, unitMonitor,
               onChat, onEdit, onFile, onArchive, onDelete, onSelect, onStatus}}
               checked={selected?.includes(task.TaskID)} busy={loading === task.TaskID} />
           })}
@@ -76,8 +77,32 @@ export default function TaskList({ tasks, title, lane, empty, expanded = false, 
   )
 }
 
-function TaskEntry({ users, expanded, task, employee, history, unread, personal, unitMonitor, onChat, onEdit, onFile, onArchive, onDelete, onSelect, onStatus, checked, busy }) {
-  const [open, setOpen] = useState(expanded)
+function TaskInstructions({ instructions }) {
+  const [full, setFull] = useState(false)
+  const lines = instructions.split('\n', 4).join('\n')
+  const preview = lines.length > 260 ? lines.slice(0, 260).replace(/\s+\S*$/, '') : lines
+  const long = preview.length < instructions.length
+  return <>
+    <p>{long && !full ? preview.trimEnd() + '…' : instructions}</p>
+    {long && <button className="task-more" aria-expanded={full} onClick={() => setFull(!full)}>
+      {full ? 'Show less' : 'See more'} <i className={full ? 'bi bi-chevron-up' : 'bi bi-chevron-down'} aria-hidden="true" />
+    </button>}
+  </>
+}
+
+function TaskEntry({ users, highlight, onDismissHighlight, task, employee, history, unread, personal, unitMonitor, onChat, onEdit, onFile, onArchive, onDelete, onSelect, onStatus, checked, busy }) {
+  const [expanded, setExpanded] = useState(false)
+  const open = !!highlight || expanded
+  const entry = useRef(null)
+  const heading = useRef(null)
+  useEffect(() => {
+    if (!highlight) return
+    const frame = requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true })
+      entry.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [highlight])
   const [confirm, setConfirm] = useState(false)
   const { TaskID: id, Status: status, Deadline: deadline, Priority: priority } = task
   const [icon, state] = statuses[status] || ['circle', status]
@@ -98,14 +123,29 @@ function TaskEntry({ users, expanded, task, employee, history, unread, personal,
   const dueTime = due && /[T ]\d{2}:\d{2}/.test(deadline) && due.toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' })
   const next = status === 'Assigned' ? 'Received' : status === 'Received' ? 'Completed' : null
   const change = () => onStatus(id, next)
-  const toggle = () => { setOpen(!open); setConfirm(false) }
+  const toggle = () => {
+    if (highlight) {
+      onDismissHighlight()
+      heading.current?.focus({ preventScroll: true })
+    }
+    setExpanded(!open)
+    setConfirm(false)
+  }
 
   return (
-    <article className="work-item">
+    <article className="work-item" ref={entry} data-highlighted={highlight ? true : undefined}>
+      {highlight && <div className="task-origin">
+        <button onClick={() => window.dispatchEvent(new Event('open-inbox'))}>
+          <i className="bi bi-arrow-left" aria-hidden="true" /> Back to notifications
+        </button>
+        <button aria-label="Close task details" title="Close task details" onClick={toggle}>
+          <i className="bi bi-x-lg" aria-hidden="true" />
+        </button>
+      </div>}
       <div className="work-row">
         <div className="work-subject">
           {onSelect && <input type="checkbox" aria-label={'Select ' + title} checked={!!checked} onChange={() => onSelect(id)} />}
-          <button aria-expanded={open} onClick={toggle} className="work-title">
+          <button ref={heading} aria-expanded={open} onClick={toggle} className="work-title">
             <strong>{title}</strong>
             {showMeta && <span>
               {doc && <span>#{doc}</span>}
@@ -142,7 +182,7 @@ function TaskEntry({ users, expanded, task, employee, history, unread, personal,
           <div>
             <h3>Instructions</h3>
             <div className="task-spec">{[priority, task.Category].filter(Boolean).join(' · ')}</div>
-            <p>{task.Instructions || 'No additional instructions.'}</p>
+            <TaskInstructions instructions={task.Instructions || 'No additional instructions.'} />
             <div className="detail-buttons">
               {files.map(url => {
                 let file = url.split('?')[0].split('/').pop() || 'Attachment'

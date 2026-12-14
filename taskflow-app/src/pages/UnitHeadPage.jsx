@@ -152,7 +152,7 @@ export default function UnitHeadPage() {
 
   return (
     <>
-      <Workspace tab={tab} setTab={setTab} setDrawerOpen={setDrawerOpen} badges={{ 'my-tasks': stats.myActive, monitor: stats.unitActive }}>
+      <Workspace tab={tab} setTab={setTab} setMonitorFilter={setMonitorFilter} setDrawerOpen={setDrawerOpen} badges={{ 'my-tasks': stats.myActive, monitor: stats.unitActive }}>
 
         {tab === 'my-tasks' && (
           <div className="work-page">

@@ -60,6 +60,48 @@ begin
     exception when raise_exception then assert n=1 and sqlerrm='Invalid screenshot.'; end;
   end loop;
   assert jsonb_array_length(public.taskflow_feedback(employee,'list'))=2;
+  -- A reviewer, a peer and a different region cannot delete a sender's report,
+  -- even if the request supplies that author's ID and region.
+  foreach t in array array[admin,director,other] loop
+    begin
+      perform public.taskflow_feedback(t,'delete',detail||'{"author":"local-e","region":"Region XIII"}'::jsonb);
+      assert false;
+    exception when insufficient_privilege then null; end;
+  end loop;
+  begin perform public.taskflow_feedback('invalid','delete',detail); assert false;
+  exception when invalid_authorization_specification then null; end;
+  assert public.taskflow_feedback(employee,'delete',detail)='true';
+  assert jsonb_array_length(public.taskflow_feedback(employee,'list'))=1;
+  assert public.taskflow_feedback(admin,'count')='4';
+  begin perform public.taskflow_feedback(employee,'delete',detail); assert false;
+  exception when insufficient_privilege then null; end;
+  begin perform public.taskflow_feedback(admin,'image',detail); assert false;
+  exception when insufficient_privilege then null; end;
+
+  foreach t in array array[director,public.taskflow_login('report-r','Demo records credential',null)->>'token',
+    public.taskflow_login('report-h','Demo head credential',null)->>'token',employee] loop
+    example := public.taskflow_feedback(t,'send',body||'{"kind":"Suggestion"}'::jsonb);
+    assert public.taskflow_feedback(t,'delete',example)='true';
+    assert public.taskflow_feedback(t,'delete',public.taskflow_feedback(t,'list')->0)='true';
+    assert public.taskflow_feedback(t,'list')='[]';
+  end loop;
+  assert public.taskflow_feedback(admin,'count')='0';
+  assert public.taskflow_feedback(admin,'list')='[]';
 end $$;
 reset role;
+-- Administrators may have existing reports under their own ID. A regional
+-- change must not let an author delete an out-of-region record.
+insert into taskflow_private.suggestions(region,author,author_name,kind,title,subject,attachments)
+  values ('Region XIII','R13dev','Test admin','Bug','Own report','Test',0),
+         ('Region I','R13dev','Test admin','Bug','Previous region','Test',0);
+do $$
+declare
+  admin text:=public.taskflow_admin_login('R13dev','Fresh synthetic passphrase',null)->>'token';
+  previous uuid:=(select id from taskflow_private.suggestions where region='Region I' and author='R13dev');
+begin
+  assert not exists (select from taskflow_private.suggestion_images);
+  assert public.taskflow_feedback(admin,'delete',public.taskflow_feedback(admin,'list')->0)='true';
+  begin perform public.taskflow_feedback(admin,'delete',jsonb_build_object('id',previous)); assert false;
+  exception when insufficient_privilege then null; end;
+end $$;
 rollback;

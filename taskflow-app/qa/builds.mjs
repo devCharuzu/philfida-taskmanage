@@ -5,7 +5,7 @@ import { staging, production } from '../scripts/targets.mjs'
 
 export const releaseCheck = process.argv.includes('--release-offline')
 export const web = releaseCheck ? 'dist' : '.cache/enroll-web'
-export const apk = releaseCheck ? '.cache/check-1.9.1/assets/public' : '.cache/check-1.5/assets/public'
+export const apk = releaseCheck ? '.cache/check-1.9.2/assets/public' : '.cache/check-1.5/assets/public'
 export const previous = '.cache/check-1.4/assets/public'
 export const base = 'http://127.0.0.1:4176'
 export const button = (p,label)=>p.getByRole('button',{ name:label,exact:true })
@@ -47,7 +47,7 @@ export async function openBuild(browser, root, faults, mockApi) {
       },
       nativePromise:async (plugin,fn,options)=>{
         if(plugin==='Browser') window.openedLogin = options.url
-        if(plugin==='App' && fn==='getInfo')return {version:'1.9.1',build:'11'}
+        if(plugin==='App' && fn==='getInfo')return {version:'1.9.2',build:'12'}
         if(plugin==='App' && fn==='getLaunchUrl')return {url:sessionStorage.getItem('qaLaunchUrl')}
         if(plugin==='TaskFlowDevice') {
           if(fn==='updateDownload')return window.qaUpdate?.(options) ?? {state:'idle'}
