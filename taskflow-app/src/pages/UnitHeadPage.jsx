@@ -1,10 +1,11 @@
+import { useTaskStatus } from '../hooks/useTaskStatus'
 import { unitAssignments } from '../lib/unitAssignments'
 import DialogSurface from '../components/DialogSurface'
 import PersonnelStatusPanel from '../components/PersonnelStatusPanel'
 import { useState, useEffect } from 'react'
 import { useStore } from '../store/useStore'
 import { useSync } from '../hooks/useSync'
-import { setTaskStatus, createTasks } from '../lib/api'
+import { createTasks } from '../lib/api'
 import { TaskHeading } from '../components/TaskList'
 import TaskBrowser from '../components/TaskBrowser'
 import Workspace from '../components/Workspace'
@@ -36,7 +37,7 @@ export default function UnitHeadPage() {
   const [chat,         setChat]        = useState(null)
   const [lightboxFile, setLightboxFile]= useState(null)
   const [presence,     setPresence]    = useState(session?.Status || 'Available')
-  const [loadingTask,  setLoadingTask] = useState(null)
+  const { loadingTask, handleStatusUpdate } = useTaskStatus(session, sync)
   const [drawerOpen,   setDrawerOpen]  = useState(false)
   const [dispatchConfirm, setDispatchConfirm] = useState(null)
   const [pendingDispatch, setPendingDispatch] = useState(null)
@@ -132,12 +133,6 @@ export default function UnitHeadPage() {
 
   const groups = unitAssignments(unitTasks, globalData, session)
   const sources = { director: 'From director', records: 'Records', mine: 'My dispatches', other: 'Other' }
-
-  async function handleStatusUpdate(taskId, status) {
-    setLoadingTask(taskId)
-    try { await setTaskStatus(taskId, status, session?.Name || '', session?.ID); await sync() }
-    finally { setLoadingTask(null) }
-  }
 
   const stats = {
     myActive:      myTasks.filter(t => t.Status !== 'Completed').length,

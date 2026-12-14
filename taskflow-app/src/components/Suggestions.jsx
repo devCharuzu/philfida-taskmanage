@@ -41,6 +41,7 @@ function Compose({ region, sent }) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
   const picker = useRef(null)
+  const retry = useRef(null)
 
   async function attach(event) {
     const files = Array.from(event.target.files)
@@ -59,13 +60,14 @@ function Compose({ region, sent }) {
 
   async function send(event) {
     event.preventDefault()
+    if (busy || retry.current?.work) return
     setSuccess(false)
     if (!title.trim() || !subject.trim()) return setError('Enter a title and subject.')
     setBusy('Sending…')
     setError('')
     try {
       await feedback('send', { kind, title:title.trim(), subject:subject.trim(),
-        screenshots:shots.map(data => data.slice(imagePrefix.length)) })
+        screenshots:shots.map(data => data.slice(imagePrefix.length)) }, retry)
       setShots([])
       setTitle('')
       setSubject('')

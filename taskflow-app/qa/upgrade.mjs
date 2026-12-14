@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
-import { migrations, schemaSQL } from '../../supabase/tests/reconstruction.mjs'
+import { localInterfaces, migrations, schemaSQL } from '../../supabase/tests/reconstruction.mjs'
 
 const sql = path => readFileSync(new URL('../../supabase/' + path, import.meta.url), 'utf8')
 const cutoff = migrations.indexOf('20261213133201_taskflow_android.sql')
@@ -24,25 +24,7 @@ async function upgrade() {
   }
 }
 try {
-  // Only the Supabase interfaces referenced by the reconstruction are stubbed.
-  await db.exec(`
-    create role anon; create role authenticated; create role service_role bypassrls;
-    create schema auth; create schema storage; create schema extensions;
-    create extension pgcrypto with schema extensions;
-    create publication supabase_realtime;
-    grant usage on schema auth, storage to anon, authenticated, service_role;
-    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-    alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-    create table auth.users(id uuid primary key, email text, deleted_at timestamptz, banned_until timestamptz, email_confirmed_at timestamptz);
-    create table auth.sessions(id uuid primary key, user_id uuid, not_after timestamptz);
-    create table auth.identities(user_id uuid, provider text, provider_id text, identity_data jsonb);
-    create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims',true),'')::jsonb $$;
-    create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid $$;
-    create function auth.role() returns text language sql stable as $$ select auth.jwt()->>'role' $$;
-    create table storage.buckets(id text primary key, name text, public boolean);
-    create table storage.objects(bucket_id text, name text);
-    alter table storage.objects enable row level security;
-  `)
+  await db.exec(localInterfaces)
   for (const name of migrations.slice(0, cutoff)) await db.exec(schemaSQL(name))
   await db.exec(`
     insert into public."Users"("ID","Name","Email","Role","Password","Region") values
@@ -105,6 +87,7 @@ try {
   await db.exec(sql('staging/verify-workspace.sql').replaceAll('pilot/', 'staff/').replaceAll('pilot_file_visible','file_visible'))
   await db.exec(sql('staging/verify-enrollment.sql').replace('pilot_actor()', 'staff_actor()'))
   await db.exec(sql('tests/workspace.sql'))
+  await db.exec(sql('tests/concurrency.sql'))
   await db.exec('begin')
   for (let i=0; i<2; i++) await db.exec(sql('operations/provision-administrators.sql'))
   await db.exec(sql('tests/administrator.sql'))
@@ -112,7 +95,7 @@ try {
   await db.exec(sql('operations/provision-administrators.sql'))
   await db.exec(sql('tests/suggestions.sql'))
   assert.deepEqual(await legacy(), existing)
-  console.log(`Reapplied upgrade. ${after.length} compatibility checks and eight SQL suites passed on synthetic records.`)
+  console.log(`Reapplied upgrade. ${after.length} compatibility checks and nine SQL suites passed on synthetic records.`)
 } catch (error) {
   console.error(error.message, error.where || '', error.code || '',error.position || '',error.detail || '')
   process.exitCode = 1

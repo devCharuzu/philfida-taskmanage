@@ -72,3 +72,9 @@ export async function openBuild(browser, root, faults, mockApi) {
   await wait(p.getByText(releaseCheck ? /Sign in to your PhilFIDA workspace/ : /Staging · Use test accounts only/))
   return p
 }
+
+// Mirrors the scalar workspace result while older APKs still use table fixtures.
+export function snapshot(data) {
+  return { revision: 'fixture', data: { tasks: [], users: [], comments: [], history: [],
+    notifications: [], availabilitySchedules: [], ...data } }
+}

@@ -75,6 +75,7 @@ function AnnouncementDetail({ item, onBack, onArchive, canArchive }) {
 
 /** Compose form — senders only. */
 function Compose({ session, users, onDone, onCancel }) {
+  const retry = useRef(null)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [files, setFiles] = useState([])
@@ -112,12 +113,14 @@ function Compose({ session, users, onDone, onCancel }) {
 
   async function submit(e) {
     e.preventDefault()
+    if (busy || retry.current?.work) return
     setError('')
     if (!title.trim()) return setError('A title is required.')
     if (picked.size === 0) return setError('Select at least one recipient.')
     setBusy(true)
     try {
       await createAnnouncement({
+        retry,
         senderId: session.ID,
         title: title.trim(),
         body,

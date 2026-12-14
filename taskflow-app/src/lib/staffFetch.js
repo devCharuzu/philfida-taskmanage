@@ -1,20 +1,26 @@
-// The invoker read-receipt RPC needs the same RLS context as table queries.
+// Invoker RPCs need the same RLS context as table queries.
 export function staffFetch(project, credentials, request = fetch, pilot = false) {
   const origin = new URL(project).origin
   return (input, init = {}) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url)
     const token = credentials()
     const table = url.pathname.startsWith('/rest/v1/') && !url.pathname.startsWith('/rest/v1/rpc/')
-    const receipt = (init.method ?? input.method) === 'POST' && url.pathname === '/rest/v1/rpc/mark_chat_read'
+    const scopedRpc = (init.method ?? input.method) === 'POST' && (
+      url.pathname === '/rest/v1/rpc/mark_chat_read' ||
+      (!pilot && ['/rest/v1/rpc/taskflow_snapshot', '/rest/v1/rpc/taskflow_submit'].includes(url.pathname))
+    )
     const filePrefix = pilot ? 'pilot/' : 'staff/'
     const attachment = (init.method ?? input.method) === 'POST' &&
       (url.pathname.startsWith('/storage/v1/object/taskflow-files/' + filePrefix) ||
        url.pathname.startsWith('/storage/v1/object/sign/taskflow-files/' + filePrefix) ||
        (!pilot && url.pathname.startsWith('/storage/v1/object/sign/taskflow-files/uploads/')))
-    if (!token || url.origin !== origin || !(table || receipt || attachment)) return request(input, init)
+    if (!token || url.origin !== origin || !(table || scopedRpc || attachment)) return request(input, init)
     const headers = new Headers(init.headers ?? input.headers)
     headers.set('x-taskflow-session', token)
-    return request(input, { ...init, headers, redirect: 'error' })
+    // A stalled workspace request must eventually release the refresh queue
+    // or pending button. A timed-out submission can be retried with its ID.
+    const signal = init.signal ?? input.signal ?? (scopedRpc && AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined)
+    return request(input, { ...init, signal, headers, redirect: 'error' })
   }
 }
 

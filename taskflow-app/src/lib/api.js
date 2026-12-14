@@ -1,3 +1,4 @@
+import { refreshQueue, singleFlight, submitDraft } from './requests'
 import { administratorID } from './administrator'
 import { GOOGLE_REQUEST, completeGoogle, submitAccount, takeGoogleRequest } from './enrollment'
 import { activeSchedule, taskDeadline } from './calendar'
@@ -93,8 +94,11 @@ export async function getAllUsers() {
   return data
 }
 
+const once = singleFlight()
 function staffRequest(action, input = {}) {
-  return supabase.rpc('taskflow_session', { p_token: credentials(), p_action: action, p_input: input })
+  const token = credentials()
+  return once(token, [action, input], () =>
+    supabase.rpc('taskflow_session', { p_token: token, p_action: action, p_input: input }))
 }
 
 export async function staffAction(action, input) {
@@ -103,7 +107,36 @@ export async function staffAction(action, input) {
   return data
 }
 
-export async function feedback(action, input = {}) {
+async function submit(action, input, request = null) {
+  const token = credentials()
+  const { data, error } = await supabase.rpc('taskflow_submit', {
+    p_action: action, p_input: input, p_request: request,
+  })
+  if (error) throw error
+  if (!data || (!data.replayed && !Array.isArray(data.notifications))) throw Error('Unexpected submission response.')
+  // Bound optional browser pushes. The inbox, task history and Android queue
+  // are already committed together by the database.
+  const ids = [...(data.notifications || [])]
+  async function deliver() {
+    while (ids.length && token === credentials()) await deliverPush(ids.shift())
+  }
+  for (let i = 0; i < 4 && ids.length; i++) void deliver()
+}
+
+function sendDraft(ref, action, draft, prepare) {
+  const token = credentials()
+  return submitDraft(ref, token, draft, prepare, async (input, id) => {
+    if (!token || token !== credentials()) throw Error('Sign in again.')
+    await submit(action, input, id)
+    return input
+  })
+}
+
+export async function feedback(action, input = {}, retry = {}) {
+  if (!pilot && action === 'send') {
+    await sendDraft(retry, 'feedback', input, () => input)
+    return
+  }
   const { data, error } = await supabase.rpc('taskflow_feedback', {
     p_token: credentials(), p_action: action, p_input: input,
   })
@@ -162,18 +195,51 @@ export async function updateUserRole(userId, role, unit, actorDirectorId, direct
 
 
 // ── DATA FETCH ─────────────────────────────────────────────
-export async function getData(userId, region = 'Region I') {
+const refresh = refreshQueue()
+// The cache follows the lifetime of the current workspace, never local storage.
+const snapshots = new WeakMap()
+
+export function getData(userId, region = 'Region I') {
+  const token = credentials()
+  return refresh(JSON.stringify([token, userId, region]), async () => {
+    if (token !== credentials()) throw Error('Session changed.')
+    if (pilot) return legacyData(userId, region)
+    const previous = snapshots.get(useStore.getState().globalData.tasks)
+    const cached = previous?.token === token ? previous : null
+    const { data, error } = await supabase.rpc('taskflow_snapshot', { p_revision: cached?.revision ?? null })
+    if (error) throw error
+    if (token !== credentials()) throw Error('Session changed.')
+    const raw = data?.data ?? (cached && data?.revision === cached.revision ? cached.raw : null)
+    if (!data?.revision || !['tasks','users','comments','history','notifications','availabilitySchedules']
+      .every(key => Array.isArray(raw?.[key]))) throw Error('Incomplete workspace refresh.')
+    snapshots.set(raw.tasks, { token, revision: data.revision, raw })
+    return { ...raw, users: scheduledRoster(raw.users, raw.availabilitySchedules) }
+  })
+}
+
+// Older pilot databases do not have the production RPC.
+async function allPages(query) {
+  const rows = []
+  for (;;) {
+    const { data, error } = await query().range(rows.length, rows.length + 999)
+    if (error) throw error
+    rows.push(...data)
+    if (data.length < 1000) return { data: rows }
+  }
+}
+
+async function legacyData(userId, region) {
   const [tasks, users, comments, notifications, history, availability] = await Promise.all([
-    supabase.from('Tasks').select('*').eq('Region', region).order('CreatedAt', { ascending: true }),
-    supabase.from('Users').select('ID, Name, Email, Role, Unit, Office, Designation, ProfilePic, Status, AccountStatus, CreatedAt, UpdatedAt, Region').eq('Region', region),
-    supabase.from('Comments').select('*').order('ID', { ascending: true }),
+    allPages(() => supabase.from('Tasks').select('*').eq('Region', region).order('CreatedAt', { ascending: true }).order('TaskID')),
+    allPages(() => supabase.from('Users').select('ID, Name, Email, Role, Unit, Office, Designation, ProfilePic, Status, AccountStatus, CreatedAt, UpdatedAt, Region').eq('Region', region).order('ID')),
+    allPages(() => supabase.from('Comments').select('*').order('ID', { ascending: true })),
     userId
       ? supabase.from('Notifications').select('*')
           .eq('UserID', userId)
           .order('ID', { ascending: false })
           .limit(20)
       : Promise.resolve({ data: [] }),
-    supabase.from('TaskHistory').select('*').order('CreatedAt', { ascending: true }),
+    allPages(() => supabase.from('TaskHistory').select('*').order('CreatedAt', { ascending: true }).order('ID')),
     getSharedPresenceSchedules(userId),
   ])
 
@@ -263,7 +329,13 @@ function makeTaskId() {
   return `T-${Date.now()}-${suffix}`
 }
 
-export async function createTasks({ recipients = [], title, instructions, priority, category, deadline, files, actorName = 'Director', priorityFlags = [], purposeCheckboxes = [], approvalAction = '' }) {
+export async function createTasks({ retry = {}, ...draft }) {
+  if (pilot) return legacyDispatch(await prepareTasks(draft), draft.actorName || 'Director')
+  const tasks = await sendDraft(retry, 'dispatch', draft, () => prepareTasks(draft))
+  return tasks.map(task => task.TaskID)
+}
+
+async function prepareTasks({ recipients = [], title, instructions, priority, category, deadline, files, priorityFlags = [], purposeCheckboxes = [], approvalAction = '' }) {
   if (useStore.getState().session?.Role === 'Administrator') throw Error('Administrators cannot dispatch tasks.')
   const uniqueRecipients = [...new Map(
     recipients
@@ -289,21 +361,29 @@ export async function createTasks({ recipients = [], title, instructions, priori
     CreatedAt: createdAt,
   }))
 
+  return tasks
+}
+
+async function legacyDispatch(tasks, actorName) {
   const { error } = await supabase.from('Tasks').insert(tasks)
   if (error) throw error
 
-  const sideEffects = await Promise.allSettled(tasks.map(async task => {
-    const [, historyResult] = await Promise.all([
-      createNotification(task.EmployeeID, `📋 New task assigned to you: "${title}"`, 'task', task.TaskID),
-      logHistory(task.TaskID, 'Dispatched', actorName),
-    ])
-    if (historyResult?.error) throw historyResult.error
-  }))
-  sideEffects.forEach((result, index) => {
-    if (result.status === 'rejected') {
-      console.error(`Task ${tasks[index].TaskID} was created, but its notification/history could not be fully recorded:`, result.reason)
-    }
-  })
+  // The separate pilot still uses the older REST endpoints.
+  for (let start = 0; start < tasks.length; start += 4) {
+    const batch = tasks.slice(start, start + 4)
+    const sideEffects = await Promise.allSettled(batch.map(async task => {
+      const [, historyResult] = await Promise.all([
+        createNotification(task.EmployeeID, `📋 New task assigned to you: "${task.Title}"`, 'task', task.TaskID),
+        logHistory(task.TaskID, 'Dispatched', actorName),
+      ])
+      if (historyResult?.error) throw historyResult.error
+    }))
+    sideEffects.forEach((result, index) => {
+      if (result.status === 'rejected') {
+        console.error(`Task ${batch[index].TaskID} was created, but its notification/history could not be fully recorded:`, result.reason)
+      }
+    })
+  }
   return tasks.map(task => task.TaskID)
 }
 
@@ -322,6 +402,13 @@ export async function editTask({ taskId, title, instructions, priority, category
 }
 
 export async function setTaskStatus(taskId, status, actorName = '', actorId = null) {
+  if (!pilot) {
+    const token = credentials()
+    return once(token, ['task-status',taskId,status], () => {
+      if (!token || token !== credentials()) throw Error('Sign in again.')
+      return submit('status', { taskId, status })
+    })
+  }
   const col = status === 'Received' ? 'ReceivedAt' : 'CompletedAt'
   const { error } = await supabase.from('Tasks').update({
     Status: status, [col]: new Date().toISOString(),
@@ -387,7 +474,17 @@ export async function toggleArchive(taskId, archived) {
 }
 
 // ── COMMENTS ───────────────────────────────────────────────
-export async function addComment({ taskId, sender, message, files }) {
+export async function addComment({ taskId, sender, message, files, retry = {} }) {
+  if (!pilot) {
+    await sendDraft(retry, 'chat', { taskId, message, files }, async () => {
+      const paths = files?.length ? await uploadFiles(files) : ''
+      return {
+        taskId, message: paths ? JSON.stringify({ text: message || '', files: paths }) : message,
+        preview: paths ? '📎 Sent an attachment' : (message || '').slice(0,50),
+      }
+    })
+    return
+  }
   let fileUrl = ''
   if (files?.length) fileUrl = await uploadFiles(files)
   const payload = fileUrl
@@ -473,10 +570,13 @@ export const ANNOUNCEMENT_SENDER_ROLES = ['Administrator', 'Director', 'Records'
 export const canSendAnnouncements = (role) => ANNOUNCEMENT_SENDER_ROLES.includes(role)
 
 /** Posts an announcement to the chosen recipients. Role is re-checked in the
- *  database — see announcements.sql. Returns the new announcement id. */
-export async function createAnnouncement({ senderId, title, body, files, expiresAt, recipientIds }) {
-  const fileLink = files?.length ? await uploadFiles(files) : ''
-  return staffAction('announce', { title, body, fileLink, expiresAt: expiresAt || null, recipientIds })
+ *  database before inserting the announcement and receipts. */
+export async function createAnnouncement({ retry = {}, title, body, files, expiresAt, recipientIds }) {
+  const prepare = async () => ({
+    title, body, fileLink: files?.length ? await uploadFiles(files) : '', expiresAt: expiresAt || null, recipientIds,
+  })
+  if (pilot) return staffAction('announce', await prepare())
+  await sendDraft(retry, 'announce', { title, body, files, expiresAt, recipientIds }, prepare)
 }
 
 /** Announcements addressed to this user that are still live.
@@ -551,7 +651,7 @@ export async function removePushSubscription(endpoint) {
 function deliverPush(notificationId) {
   const token = credentials()
   if (pilot || !import.meta.env.VITE_VAPID_PUBLIC_KEY || !token || notificationId == null || typeof fetch === 'undefined') return
-  fetch(site + '/api/push-send', {
+  return fetch(site + '/api/push-send', {
     method: 'POST', redirect: 'error',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify({ notificationId }),

@@ -1,7 +1,7 @@
+import { useTaskStatus } from '../hooks/useTaskStatus'
 import { useState, useEffect } from 'react'
 import { useStore } from '../store/useStore'
 import { useSync } from '../hooks/useSync'
-import { setTaskStatus } from '../lib/api'
 import { TaskHeading } from '../components/TaskList'
 import TaskBrowser from '../components/TaskBrowser'
 import Workspace from '../components/Workspace'
@@ -21,7 +21,7 @@ export default function DashboardPage() {
   const [lightboxFile, setLightboxFile] = useState(null)
   const [filterSearch, setFilterSearch] = useState('')
   const [presence,     setPresence]     = useState(session?.Status || 'Available')
-  const [loadingTask,  setLoadingTask]  = useState(null)
+  const { loadingTask, handleStatusUpdate } = useTaskStatus(session, sync)
   const [tab,          setTab]          = useState('my-tasks')
   const [autoUpdateAlert, setAutoUpdateAlert] = useState(null)
   // Sync presence state with session status (H11 fix for refresh persistence)
@@ -79,12 +79,6 @@ export default function DashboardPage() {
   const myCalendarTasks = globalData.tasks
     .filter(t => String(t.EmployeeID) === String(session?.ID))
     .slice().reverse()
-
-  async function handleStatusUpdate(taskId, status) {
-    setLoadingTask(taskId)
-    try { await setTaskStatus(taskId, status, session?.Name || '', session?.ID); await sync() }
-    finally { setLoadingTask(null) }
-  }
 
   const activeCount    = myTasks.filter(t => t.Status !== 'Completed').length
 

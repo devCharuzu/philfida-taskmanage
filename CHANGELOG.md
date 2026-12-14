@@ -7,6 +7,16 @@ git already does. What it adds is the part git cannot recover: *what a change wa
 for*, *what else it touched* (SQL patches, Vercel env vars, Supabase state), and
 *what has to be undone alongside the code* so a revert actually lands.
 
+## [2026-12-14] TaskFlow web 1.9.3 · Concurrent work and repeat submissions
+
+**Workspace.** Web refreshes previously requested six collections independently. With a 1,000-row REST limit, older tasks and comments filled the page and hid recent work. Migration `20261214064825` adds a single caller-scoped snapshot. It keeps the 20-item bell preview and sends only a revision when the workspace is unchanged. The browser queues one follow-up read during a slow refresh.
+
+**Writes.** The previous status update could run twice, and a dispatch to 50 people could start 100 follow-up writes. Task, history and inbox changes now commit together. Accept and Complete check the current state. Retrying an unchanged dispatch, chat message, announcement or report in the same open form and login reuses its ID and uploaded paths. Login and task buttons guard pending actions. Migration `20261214065817` evaluates the retry policy's session header once per query.
+
+**Checks.** The [load test](taskflow-app/qa/CONCURRENCY.md) exercised 50 simultaneous PostgreSQL sessions, 1,500 tasks, 3,000 comments, competing writes and a lost chat response. All 71 Node tests, 25 compatibility checks and nine SQL suites passed. Production SQL verification used synthetic records rolled back in the same transaction.
+
+**Recovery.** Restore web commit `05dd6f9` if needed. Both migrations are additive and the previous client still uses its existing endpoints. Installed Android 1.9.2 clients need a newer signed app to use the new refresh and submission paths.
+
 ## [2026-12-14] TaskFlow 1.9.2 · Task notifications, Wellness Leave and report deletion
 
 [Web workspace](https://caraga-tms.vercel.app/) · [Android update](https://caraga-tms.vercel.app/android) · build 12

@@ -1,7 +1,7 @@
 // Offline production bundles only. The mock never contacts either project.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { openBuild, web, apk, releaseCheck } from './builds.mjs'
+import { openBuild, web, apk, releaseCheck, snapshot } from './builds.mjs'
 import { readFileSync } from 'node:fs'
 
 assert.ok(releaseCheck)
@@ -20,6 +20,7 @@ async function run(bundle,Role) {
     const path=url.pathname.split('/').at(-1)
     const response=json=>route.fulfill({json})
     const body=route.request().postDataJSON()
+    if(path==='taskflow_snapshot')return response(snapshot({users:[staff,target]}))
     if(path===(admin?'taskflow_admin_login':'taskflow_login')){
       assert.equal(body.p_id,staff.ID)
       return response({token:'t'.repeat(72),revoke:'sample'})

@@ -1,6 +1,6 @@
 import { Avatar, rosterUser } from './ProfilePhoto'
 import { ImagePreview, isImagePath } from './Attachments'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { getUnreadCommentCount } from '../lib/api'
 import { normalizeStatus } from './PresenceToggle'
 import UserStatusPopover from './UserStatusPopover'
@@ -52,8 +52,21 @@ export function EmptyState({ children, icon = 'inbox' }) {
   )
 }
 
+function groupByTask(rows) {
+  const groups = new Map()
+  for (const row of rows) {
+    const id = String(row.TaskID)
+    if (!groups.has(id)) groups.set(id, [])
+    groups.get(id).push(row)
+  }
+  return groups
+}
+
 export default function TaskList({ tasks, title, lane, empty, highlight, onDismissHighlight, session, data, onChat, onEdit, onFile, onArchive, onDelete, selected, onSelect, onStatus, loading, unitMonitor }) {
   const personal = !!onStatus
+  const employees = useMemo(() => new Map(data.users.map(user => [String(user.ID), user])), [data.users])
+  const byTask = useMemo(() => groupByTask(data.history), [data.history])
+  const threads = useMemo(() => groupByTask(data.comments), [data.comments])
   return (
     <section className="task-group" aria-label={title || 'Assignments'}>
       {title && !lane && <h2>{title}<span>{tasks.length}</span></h2>}
@@ -63,13 +76,13 @@ export default function TaskList({ tasks, title, lane, empty, highlight, onDismi
             <span>Task</span><span>{personal ? 'From' : 'Assigned to'}</span><span>Status</span><span>Deadline</span><span>Actions</span>
           </div>
           {tasks.map(task => {
-            const employee = data.users.find(u => String(u.ID) === String(task.EmployeeID))
-            const history = data.history.filter(h => String(h.TaskID) === String(task.TaskID))
-            const unread = getUnreadCommentCount(data.comments, task.TaskID, session?.Name || '', session?.ID)
+            const employee = employees.get(String(task.EmployeeID))
+            const history = byTask.get(String(task.TaskID)) || []
+            const unread = getUnreadCommentCount(threads.get(String(task.TaskID)) || [], task.TaskID, session?.Name || '', session?.ID)
             return <TaskEntry users={data.users} highlight={highlight?.taskId === task.TaskID ? highlight : null}
               onDismissHighlight={onDismissHighlight} key={task.TaskID} {...{task, employee, history, unread, personal, unitMonitor,
               onChat, onEdit, onFile, onArchive, onDelete, onSelect, onStatus}}
-              checked={selected?.includes(task.TaskID)} busy={loading === task.TaskID} />
+              checked={selected?.includes(task.TaskID)} busy={loading?.has(task.TaskID)} />
           })}
         </div>
       }

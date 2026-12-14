@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
-import { apk, web, openBuild, releaseCheck, button } from './builds.mjs'
+import { apk, web, openBuild, releaseCheck, button, snapshot } from './builds.mjs'
 
 assert.ok(releaseCheck)
 const browser = await chromium.launch({channel:'chrome'})
@@ -30,15 +30,21 @@ async function run(bundle,Role) {
     const reply = json=>route.fulfill({json})
     const path = url.pathname.split('/').at(-1)
     const post = route.request().postDataJSON()
+    if(path==='taskflow_snapshot')return reply(snapshot({
+      users:[staff,colleague],tasks:[task],
+      history:[{TaskID:'T1',Action:'Dispatched',Actor:supervisor.Name,ActorID:supervisor.ID,CreatedAt:now}],
+      comments:[{ID:'c1',TaskID:'T1',TimeStamp:now,SenderName:colleague.Name,SenderID:colleague.ID,Message:'Hello'}],
+    }))
     if(path==='taskflow_login' || path==='taskflow_admin_login')return reply({token:'x'.repeat(72),revoke:'test'})
     if(path==='taskflow_session' && post.p_action==='profile')return reply(staff)
     if(path==='Users')return reply([staff,colleague])
     if(path==='Tasks')return reply([task])
     if(path==='TaskHistory')return reply([{TaskID:'T1',Action:'Dispatched',Actor:supervisor.Name,ActorID:supervisor.ID,CreatedAt:now}])
     if(path==='Comments')return reply([{ID:'c1',TaskID:'T1',TimeStamp:now,SenderName:colleague.Name,SenderID:colleague.ID,Message:'Hello'}])
-    if(path==='taskflow_feedback'){
-      const {p_action:action,p_input:args} = post
-      assert.equal(post.p_token,'x'.repeat(72))
+    if(path==='taskflow_feedback' || path==='taskflow_submit'){
+      const {p_action,p_input:args} = post
+      const action = p_action==='feedback'?'send':p_action
+      assert.equal(post.p_token || route.request().headers()['x-taskflow-session'],'x'.repeat(72))
       const row = reports.find(r=>r.id===args.id)
       if(action==='count')return reply(reports.filter(r=>r.status==='Open').length)
       if(action==='send'){
@@ -46,7 +52,7 @@ async function run(bundle,Role) {
         assert.deepEqual(Object.keys(args).sort(),['kind','screenshots','subject','title'])
         const id = String(reports.length+1)
         reports.unshift({...args,author:staff.ID,author_name:staff.Name,id,created_at:now,status:'Open',attachments:args.screenshots.length})
-        return reply({id})
+        return reply(path==='taskflow_submit'?{notifications:[]}:{id})
       }
       if(action==='list')return reply(reports.filter(r=>admin || r.author===staff.ID).map(({screenshots,...rest})=>rest))
       if(action==='delete'){
@@ -78,7 +84,7 @@ async function run(bundle,Role) {
         ctx.fillRect(0,0,32,32)
         return c.toDataURL('image/jpeg')
       },color) : ''
-      await Promise.all([page.waitForResponse(r=>r.url().includes('/rest/v1/Users?')),
+      await Promise.all([page.waitForResponse(r=>/\/rest\/v1\/(Users\?|rpc\/taskflow_snapshot)/.test(r.url())),
         page.evaluate(()=>window.dispatchEvent(new Event('taskflow-sync')))])
     }
     const photo = async selector=>page.waitForFunction(([sel,src])=>{

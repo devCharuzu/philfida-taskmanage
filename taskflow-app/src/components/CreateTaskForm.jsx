@@ -1,6 +1,6 @@
 import { Avatar } from './ProfilePhoto'
 import { AttachmentPicker, SelectedFiles } from './Attachments'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { createTasks } from '../lib/api'
 import { withErrorHandling, validateForm, ERROR_MESSAGES } from '../lib/errorHandler'
@@ -74,6 +74,7 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
   const [senderName,   setSenderName]   = useState(session?.Name || '')
   const [title,        setTitle]        = useState('')
   const [files,        setFiles]        = useState([])
+  const retry = useRef(null)
   const [loading,      setLoading]      = useState(false)
   const [success,      setSuccess]      = useState('')
   const [error,        setError]        = useState('')
@@ -134,6 +135,7 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
       : priorities.includes('Priority') ? 'High'
       : 'Normal'
     return {
+      retry,
       recipients: recipients.map(employee => ({ empId: String(employee.ID), empName: employee.Name })),
       title: buildTitle(),
       instructions: buildInstructions(),
@@ -195,6 +197,7 @@ export default function CreateTaskForm({ users, availabilitySchedules = [], onSy
 
   async function handleSubmit(e) {
     e.preventDefault()
+    if (loading || retry.current?.work) return
     setError('')
     if (selectedEmployees.length === 0) { setError('Select at least one unit personnel.'); return }
     if (!title.trim()) { setError('Please enter a task title.'); return }

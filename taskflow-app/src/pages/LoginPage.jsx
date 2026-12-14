@@ -27,6 +27,7 @@ export default function LoginPage() {
   const [regPass, setRegPass] = useState('')
   const [regConfirmPass, setRegConfirmPass] = useState('')
   const [showRegPass, setShowRegPass] = useState(false)
+  const submitting = useRef(false)
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [error, setError] = useState('')
@@ -112,6 +113,7 @@ export default function LoginPage() {
   // ── Manual login ────────────────────────────────────────────
   async function handleLogin(e) {
     e.preventDefault()
+    if (submitting.current || googleLoading) return
     setLoading(true); setError(''); setSuccess('')
 
     // Validate form
@@ -129,6 +131,7 @@ export default function LoginPage() {
       return
     }
 
+    submitting.current = true
     try {
       // Staff IDs are unique. Resolve the region only after verifying the password.
       if (administratorID(loginId) && loginPass === 'password') {
@@ -167,12 +170,14 @@ export default function LoginPage() {
     } catch (error) {
       setError(error.message || 'Login failed. Please try again.')
     } finally {
+      submitting.current = false
       setLoading(false)
     }
   }
 
   // ── Google sign in ──────────────────────────────────────────
   async function handleGoogleSignIn() {
+    if (submitting.current || googleLoading) return
     setGoogleLoading(true); setError('')
     try {
       await signInWithGoogle(googleRegion)
@@ -185,12 +190,14 @@ export default function LoginPage() {
   // ── Register ────────────────────────────────────────────────
   async function handleRegister(e) {
     e.preventDefault()
+    if (submitting.current || googleLoading) return
     if (!regId.trim() || !regName.trim() || !regPass || !regRegion) { setError('All fields are required.'); return }
     if (regEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regEmail.trim())) { setError('Please enter a valid email address.'); return }
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(regId.trim())) { setError('Use letters, numbers, underscores or hyphens in your employee ID.'); return }
     if (passwordHint(regPass)) { setError(passwordHint(regPass)); return }
     if (regPass !== regConfirmPass) { setError('Passwords do not match.'); return }
     setLoading(true); setError(''); setSuccess('')
+    submitting.current = true
     try {
       const result = await registerUser({ id: regId, name: regName, email: regEmail, pass: regPass, region: regRegion })
       if (result.error === 'pending') {
@@ -208,7 +215,7 @@ export default function LoginPage() {
         setError('Check your registration details and try again.')
       }
     } catch (error) { setError('Registration failed. Please try again.') }
-    finally { setLoading(false) }
+    finally { submitting.current = false; setLoading(false) }
   }
 
   function switchTab(t) {

@@ -2,7 +2,7 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
-import { openBuild, web, apk, releaseCheck } from './builds.mjs'
+import { openBuild, web, apk, releaseCheck, snapshot } from './builds.mjs'
 
 assert.ok(releaseCheck,'Run with --release-offline')
 const browser = await chromium.launch({channel:'chrome'})
@@ -26,6 +26,7 @@ async function check(role, width, mobile, empty = false) {
     const req = route.request()
     const reply = json=>route.fulfill({json})
     const path = url.pathname.split('/').at(-1)
+    if(path==='taskflow_snapshot')return reply(snapshot({users:[staff,teammate],tasks:empty?[]:[assignment]}))
     if(path==='taskflow_login') return reply({token:'a'.repeat(72),revoke:'sample'})
     if(path==='taskflow_session') {
       const action=req.postDataJSON().p_action

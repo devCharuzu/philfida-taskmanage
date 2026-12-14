@@ -40,6 +40,7 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
 
   const [text, setText] = useState('')
   const [files, setFiles] = useState([])
+  const retry = useRef(null)
   const [sending, setSending] = useState(false)
   const [lightboxFile, setLightbox] = useState(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -140,11 +141,11 @@ export default function ChatModal({ taskId, taskTitle, onClose, onSync }) {
   }, [])
 
   async function handleSend() {
-    if (sending || (!text.trim() && files.length === 0)) return
+    if (sending || retry.current?.work || (!text.trim() && files.length === 0)) return
     setSendError('')
     setSending(true)
     try {
-      await addComment({ taskId, sender: session.Name, message: text, files })
+      await addComment({ retry, taskId, sender: session.Name, message: text, files })
       setText('')
       setFiles([])
       await onSync()

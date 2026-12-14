@@ -77,6 +77,7 @@ test('getData rejects a partial snapshot when any Supabase read fails', async ()
         eq() { return this },
         order() { return this },
         limit() { return this },
+        range() { return this },
         then(resolve, reject) { return Promise.resolve(result).then(resolve, reject) },
       }
       return query
@@ -99,7 +100,7 @@ test('getData rejects a partial snapshot when any Supabase read fails', async ()
   globalThis.__systemRegressionSupabase = fakeSupabase
 
   const server = await createServer({
-    configFile: false,
+    configFile: false, mode: 'taskflow-pilot',
     cacheDir: nextRegressionCacheDir(),
     optimizeDeps: { noDiscovery: true, include: [] },
     plugins: [mockSupabasePlugin],
@@ -133,6 +134,7 @@ test('getData remains available before the shared availability migration is inst
         eq() { return this },
         order() { return this },
         limit() { return this },
+        range() { return this },
         then(resolve, reject) { return Promise.resolve({ data: [], error: null }).then(resolve, reject) },
       }
       return query
@@ -150,7 +152,7 @@ test('getData remains available before the shared availability migration is inst
     },
   }
   const server = await createServer({
-    configFile: false,
+    configFile: false, mode: 'taskflow-pilot',
     cacheDir: nextRegressionCacheDir(),
     optimizeDeps: { noDiscovery: true, include: [] },
     plugins: [mockSupabasePlugin],
@@ -398,6 +400,7 @@ test('getData includes future availability schedules across account regions', as
         eq(column, value) { filters.push([column, value]); return this },
         order() { return this },
         limit() { return this },
+        range() { return this },
         then(resolve, reject) {
           const data = table === 'Users'
               ? [{ ID: 'EMP-LOCAL-REGION', Region: 'Region I' }]
@@ -424,7 +427,7 @@ test('getData includes future availability schedules across account regions', as
     },
   }
   const server = await createServer({
-    configFile: false,
+    configFile: false, mode: 'taskflow-pilot',
     cacheDir: nextRegressionCacheDir(),
     optimizeDeps: { noDiscovery: true, include: [] },
     plugins: [mockSupabasePlugin],
@@ -504,7 +507,7 @@ test('dispatch creates one distinct task and notification per selected person', 
     },
   }
   const server = await createServer({
-    configFile: false,
+    configFile: false, mode: 'taskflow-pilot',
     cacheDir: nextRegressionCacheDir(),
     optimizeDeps: { noDiscovery: true, include: [] },
     plugins: [mockSupabasePlugin],

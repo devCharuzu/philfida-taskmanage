@@ -111,7 +111,14 @@ export function useSync() {
 
     // The staff session header is available to HTTP requests only. Refresh
     // both clients on the same cadence, including the regional schedule.
-    const fallback = setInterval(sync, 15000)
+    // Spread synchronized office logins out and skip ticks during slow reads.
+    let polling = false
+    const poll = async () => {
+      if (polling || !navigator.onLine) return
+      polling = true
+      try { await sync() } finally { polling = false }
+    }
+    const fallback = setInterval(poll, 14000 + Math.floor(Math.random() * 2001))
     return () => {
       window.removeEventListener('taskflow-sync', sync)
       clearInterval(fallback)

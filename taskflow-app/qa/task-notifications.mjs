@@ -1,7 +1,7 @@
 // Run against the built clients with synthetic staff and no network access.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { apk, web, openBuild, releaseCheck, button } from './builds.mjs'
+import { apk, web, openBuild, releaseCheck, button, snapshot } from './builds.mjs'
 
 assert.ok(releaseCheck)
 const browser = await chromium.launch({channel:'chrome'})
@@ -27,6 +27,10 @@ async function run(bundle,Role) {
     const reply = json=>route.fulfill({json})
     const path = url.pathname.split('/').at(-1)
     const post = route.request().postDataJSON()
+    if(path==='taskflow_snapshot')return reply(snapshot({
+      users:staff===employee?[employee,records]:[staff,employee,records], tasks, notifications:notes,
+      history:[{TaskID:task.TaskID,Action:'Dispatched',Actor:records.Name,ActorID:records.ID,CreatedAt:now}],
+    }))
     if(path==='taskflow_login' || path==='taskflow_admin_login')return reply({token:'x'.repeat(72),revoke:'test'})
     if(path==='taskflow_session' && post.p_action==='profile')return reply(staff)
     if(path==='taskflow_session' && post.p_action==='resolve')return reply({kind:'task',id:94,taskId:task.TaskID})
